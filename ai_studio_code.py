@@ -141,6 +141,16 @@ PORT_MAP = {
 SORTED_PORTS = sorted(PORT_MAP.items(), key=lambda x: len(x[0]), reverse=True)
 SORTED_COUNTRIES = sorted(COUNTRY_MAP.items(), key=lambda x: len(x[0]), reverse=True)
 
+TRANSIT_DEST_PATTERNS = [
+    ("BF", r"\b(?:BURKINA\s+FASO|BURKINA|OUAGADOUGOU|BOBO[\s\-]+DIOULASSO)\b"),
+    ("ML", r"\b(?:MALI|BAMAKO|KAYES|SIKASSO)\b"),
+    ("NR", r"\b(?:NIGER|NIAMEY|ZINDER|MARADI)\b"),
+    ("NG", r"\b(?:NIGERIA|LAGOS|APAPA|TINCAN|LEKKI|ONNE|PORT\s+HARCOURT|ABUJA|KANO)\b"),
+    ("IV", r"\b(?:IVORY\s+COAST|COTE\s*D['\s]*IVOIRE|ABIDJAN|SAN\s+PEDRO|BOUAKE)\b"),
+    ("BN", r"\b(?:BENIN|COTONOU|PORTO[\s\-]+NOVO)\b"),
+    ("TG", r"\b(?:TOGO|LOME|KARA)\b"),
+]
+
 # ==========================================
 # 2. HELPER FUNCTIONS
 # ==========================================
@@ -215,6 +225,79 @@ def resolve_port_info(pod_raw: str, full_chunk: str = "", use_web_search: bool =
                 return ("OH", c_code, r_code)
 
     return ("OH", "OH", "AF")
+
+def classify_transit(chunk_text: str, ctry_code: str = "", dest_hint: str = "") -> str:
+    """
+    Detects transit cargo and maps destination country to:
+    BF, ML, NR, NG, IV, BN, TG, or OH (Others). Returns "" if not in transit.
+    """
+    upper_txt = re.sub(r"\s+", " ", chunk_text.upper())
+
+    def match_earliest_transit_code(target_str: str) -> str:
+        earliest_pos = None
+        matched_code = ""
+        for code, pat in TRANSIT_DEST_PATTERNS:
+            m = re.search(pat, target_str)
+            if m and (earliest_pos is None or m.start() < earliest_pos):
+                earliest_pos = m.start()
+                matched_code = code
+        return matched_code
+
+    # 1. Explicit transit clauses (e.g., "CARGO IN TRANSIT TO NIGER", "IN TRANSIT COTONOU TO LAGOS, NIGERIA", "INTRANSIT TO CHAD")
+    transit_regexes = [
+        r"(?:\bCARGO|\bGOODS|\bSHIPMENT|\bFREIGHT)?\s*\bIN\s*TRANSIT\b(?:\s+[A-Z0-9,\./-]+){0,3}?\s+(?:TO|FOR)\s*[:\-]?\s*([^\.;]+)",
+        r"\bIN\s*TRANSIT\s*(?:TO|FOR|:|-)\s*([^\.;]+)",
+        r"\bTRANSIT\s+(?:CARGO|GOODS)\s*(?:TO|FOR|:|-)\s*([^\.;]+)",
+        r"\bTRANSIT\s+TO\s*[:\-]?\s*([^\.;]+)",
+        r"\bONWARDS\s+CARRIAGE\b[^\.;]*?\bTO\s*[:\-]?\s*([^\.;]+)",
+        r"\bULTIMATE\s+DESTINATION\s*[:\-]+\s*([^\.;]+)",
+    ]
+
+    found_codes = []
+    saw_foreign_transit = False
+
+    for pat in transit_regexes:
+        for m in re.finditer(pat, upper_txt):
+            target = m.group(1).strip()
+            # Cut off common liability boilerplate so port of discharge isn't misread as transit target
+            target_core = re.split(
+                r"\b(?:AT\s+(?:CONSIGNEE|RECEIVER|MERCHANT)|CARRIER(?:'S|’S)?\s+LIABILITY|UNDER\s+CONSIGNEE|IS\s+ARRANGED|ON\s+CONSIGNEE)\b",
+                target,
+                maxsplit=1
+            )[0].strip()
+            if not target_core:
+                target_core = target
+
+            code = match_earliest_transit_code(target_core)
+            if code:
+                found_codes.append(code)
+            elif not re.search(r"\b(?:BONDED\s+TERMINAL|TERMINAL|WAREHOUSE|CFS|PORT\s+OF\s+DISCHARGE)\b", target_core):
+                if len(re.sub(r"[^A-Z]", "", target_core)) >= 3:
+                    saw_foreign_transit = True
+
+    if found_codes:
+        # Prefer a transit destination country different from the vessel's discharge port country
+        non_pod_codes = [c for c in found_codes if c != ctry_code]
+        return non_pod_codes[0] if non_pod_codes else found_codes[0]
+
+    if saw_foreign_transit:
+        return "OH"
+
+    # 2. Fallback: explicit "IN TRANSIT" phrase without "TO"
+    if re.search(r"\bIN\s*TRANSIT\b|\bTRANSIT\s+(?:CARGO|GOODS)\b", upper_txt):
+        cleaned_no_origin = re.sub(r"(?:COUNTRY\s+OF\s+)?ORIGIN\s*[:\-]?\s*[A-Z ]+", "", upper_txt)
+        code = match_earliest_transit_code(cleaned_no_origin)
+        return code if code else "OH"
+
+    # 3. Landlocked destination hint (BF, ML, NR)
+    if ctry_code in ("BF", "ML", "NR"):
+        return ctry_code
+    if dest_hint:
+        hint_code = match_earliest_transit_code(dest_hint.upper())
+        if hint_code in ("BF", "ML", "NR"):
+            return hint_code
+
+    return ""
 
 def classify_commodity(desc: str, hs_code: str = "", use_web_search: bool = False) -> str:
     hs_clean = re.sub(r"[^0-9]", "", str(hs_code))
@@ -430,7 +513,6 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
         if "CARGO MANIFEST TOTALS" in upper_pg or "TOTAL VESSEL" in upper_pg:
             continue
 
-        # Identify B/L NO on the Shipped on Board line (skips summary-only "Totals For" pages)
         bl_m = re.search(
             r"(?:^|\n)[ \t]*([A-Z]{3}[A-Z0-9]{5,12})\s+(?:\*\*\s*WAYBILL\s*\*\*\s+)?Shipped on Board:",
             pg_txt,
@@ -449,14 +531,18 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
         )
         if pod_m:
             pod_raw = pod_m.group(1).strip().upper()
+
+        final_pod_raw = ""
+        final_pod_m = re.search(
+            r"Final Port of Discharge\s+([A-Za-z0-9 ,\.\-\/]+?)(?:\s+(?:Place of|Actual Port)\b|\n|$)",
+            pg_txt,
+            re.IGNORECASE
+        )
+        if final_pod_m:
+            final_pod_raw = final_pod_m.group(1).strip().upper()
+
         if not pod_raw:
-            final_pod_m = re.search(
-                r"Final Port of Discharge\s+([A-Za-z0-9 ,\.\-\/]+?)(?:\s+(?:Place of|Actual Port)\b|\n|$)",
-                pg_txt,
-                re.IGNORECASE
-            )
-            if final_pod_m:
-                pod_raw = final_pod_m.group(1).strip().upper()
+            pod_raw = final_pod_raw
         if not pod_raw:
             tot_for_m = re.search(r"Totals For\s+([A-Za-z0-9 ,\.\-\/]+?)(?:\s+SHP TYPE|\n|$)", pg_txt, re.IGNORECASE)
             if tot_for_m:
@@ -464,7 +550,6 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
         if not pod_raw:
             pod_raw = "TANGER MED"
 
-        # Slice cargo body on this page from Shipped on Board line down to B/L TOTAL / Totals For / footer
         body = pg_txt[bl_m.end():]
         body = re.split(
             r"(?:\n|^)[ \t]*(?:B/L TOTAL\b|Totals For\b|CMA CGM S\.A\.|Page\s+\d+\s+of\s+\d+)",
@@ -480,7 +565,7 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
         )
 
         if bl_no not in bls:
-            bls[bl_no] = {"pod": pod_raw, "bodies": [], "bl_total_t": 0.0}
+            bls[bl_no] = {"pod": pod_raw, "final_pod": final_pod_raw, "bodies": [], "bl_total_t": 0.0}
             bl_order.append(bl_no)
         bls[bl_no]["bodies"].append(body)
         if bl_tot_m:
@@ -495,6 +580,7 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
             continue
 
         port_info = resolve_port_info(info["pod"], full_bl_text, use_web_search)
+        transit_code = classify_transit(full_bl_text, port_info[1], info.get("final_pod", ""))
 
         cont_counts = {}
         cont_weights = {}
@@ -516,7 +602,6 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
             cont_counts[ctype] = cont_counts.get(ctype, 0) + qty
             cont_weights[ctype] = cont_weights.get(ctype, 0.0) + w_t
 
-        # OCR fallback if split blocks didn't pair WGT+SZTP on the same split chunk
         if not cont_weights and info["bl_total_t"] > 0:
             sztp_all = re.findall(r"\b((?:20|40|45)(?:ST|HC|RH|RA|RF|OT|FF|HF|GP|DC))\b", full_bl_text, re.IGNORECASE)
             if sztp_all:
@@ -536,7 +621,6 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
             first_ctype = next(iter(cont_weights))
             cont_counts[first_ctype] = 1
 
-        # Extract HS code (supports "HS CODE: ...", "HSN ...", and "123456 (HS)")
         hs_code = ""
         hs_m = re.search(r"\bHS(?:N)?\s*(?:CODES?|NO\.?)?\s*[:\-\.]+\s*([\d\.,\s]+)", full_bl_text, re.IGNORECASE)
         if not hs_m:
@@ -578,6 +662,7 @@ def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
                 continue
             q_val = cont_counts.get(ctype, 1)
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "CMA CGM", "AGENT": "CMA CGM GH. LTD.",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": ctype, "CONTQTY": q_val, "COMMODITY": comm, "TONNAGES": t_rounded
@@ -623,6 +708,7 @@ def parse_one(pdf_text: str, use_web_search: bool = True):
             pod_raw = page_dest.group(1).strip().upper() if page_dest else "DURBAN"
 
         port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
         wgt_m = re.search(r"(?:TOTAL GROSS WEIGHT\s*:\s*|GROSS WEIGHT\s*[：:]\s*|1\)\s*)([\d \t\.,]+?)\s*(MTS|MT|KGS|KG)(?:\s|\(|\n|$)", chunk, re.IGNORECASE)
         if wgt_m:
@@ -648,6 +734,7 @@ def parse_one(pdf_text: str, use_web_search: bool = True):
                     continue
                 c_tonnage = round(tonnage * (q_val / total_containers), 2) if total_containers > 0 else tonnage
                 rows.append({
+                    "TRANSIT": transit_code,
                     "SHIP": ship, "SHIP LINE": "OCEAN NETWORK EXPRESS", "AGENT": "ONE GH. LTD",
                     "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                     "CONTYPE": normalize_container(sz_str), "CONTQTY": q_val, "COMMODITY": comm, "TONNAGES": c_tonnage
@@ -657,6 +744,7 @@ def parse_one(pdf_text: str, use_web_search: bool = True):
             cont_qty = len(cont_tags) if cont_tags else 1
             cont_type = "40D" if "40" in chunk else "20D"
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "OCEAN NETWORK EXPRESS", "AGENT": "ONE GH. LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -684,6 +772,7 @@ def parse_pil(pdf_text: str, use_web_search: bool = True):
             if raw_w <= 0.0:
                 continue
             tonnage = to_tonnes(raw_w, wgt_m.group(2))
+            transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
             cont_types = re.findall(r"\((?:CY/CY|FCL/FCL)\)\s*-\s*([A-Z0-9]+)", chunk)
             if cont_types:
@@ -699,6 +788,7 @@ def parse_pil(pdf_text: str, use_web_search: bool = True):
             comm = classify_commodity(desc, use_web_search=use_web_search)
 
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "PACIFIC INTERNATIONAL LINES", "AGENT": "PIL GH. LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -721,6 +811,7 @@ def parse_goldstar(pdf_text: str, use_web_search: bool = True):
         to_m = re.search(r"To\s*:\s*([^\n]+)", chunk, re.IGNORECASE)
         pod_raw = to_m.group(1).strip().upper() if to_m else default_pod
         port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
         qty_m = re.search(r"(\d+)\s*cont\s*([A-Z0-9]+)\s+([\d \t\.,]+)", chunk, re.IGNORECASE)
         if qty_m:
@@ -738,6 +829,7 @@ def parse_goldstar(pdf_text: str, use_web_search: bool = True):
         comm = classify_commodity(desc, use_web_search=use_web_search)
 
         rows.append({
+            "TRANSIT": transit_code,
             "SHIP": ship, "SHIP LINE": "GOLD STAR LINE", "AGENT": "ISAG GH. LTD",
             "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
             "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -757,6 +849,7 @@ def parse_arkas(pdf_text: str, use_web_search: bool = True):
         pod_m = re.search(r"Port Of Discharge\s*\n?[ \t]*([A-Z ,.-]+?)(?:Terminal|\n|$)", chunk, re.IGNORECASE)
         pod_raw = pod_m.group(1).strip().upper() if pod_m else "GENOA"
         port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
         wgt_m = re.search(r"BL GROSS WEIGHT\s*:\s*([\d \t\.,]+)\s*(MTS|MT|KGS|KG)?", chunk, re.IGNORECASE)
         tonnage = to_tonnes(parse_num(wgt_m.group(1)), wgt_m.group(2) or "KG") if wgt_m else 0.0
@@ -776,6 +869,7 @@ def parse_arkas(pdf_text: str, use_web_search: bool = True):
         comm = classify_commodity(desc, use_web_search=use_web_search)
 
         rows.append({
+            "TRANSIT": transit_code,
             "SHIP": ship, "SHIP LINE": "ARKAS LINES", "AGENT": "ARKAS GH. LTD",
             "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
             "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -796,6 +890,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             pod_m = re.search(r"(?:PORT OF DISCHARGE|PLACE OF DELIVERY)\s*:[ \t]*([A-Z ,.-]+)", chunk, re.IGNORECASE)
             pod_raw = pod_m.group(1).strip().upper() if pod_m else "APAPA"
             port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+            transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
             wgt_m = re.search(r"GROSS WEIGHT\s*[：:]\s*([\d \t\.,]+)\s*(KGS|KG|MTS|MT)", chunk, re.IGNORECASE)
             tonnage = to_tonnes(parse_num(wgt_m.group(1)), wgt_m.group(2)) if wgt_m else 0.0
@@ -811,6 +906,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             comm = classify_commodity(desc, use_web_search=use_web_search)
 
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "COSCO SHIPPING LINE", "AGENT": "COSCO GH. LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -824,6 +920,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             pod_m = re.search(r"B/L Port of Discharge\s*\n?[ \t]*([A-Z ,.-]+?)\s*B/L Place", chunk, re.IGNORECASE)
             pod_raw = pod_m.group(1).strip().upper() if pod_m else "XIAMEN"
             port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+            transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
             wgt_m = re.search(r"(?:GROSS WEIGHT|TOTAL WEIGHT)\s*[:\s]*([\d,\.]+\d)\s*(KGS|KG|MTS|MT)", chunk, re.IGNORECASE)
             if not wgt_m:
@@ -842,6 +939,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             comm = classify_commodity(desc, use_web_search=use_web_search)
 
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "COSCO SHIPPING LINE", "AGENT": "COSCO GH. LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -878,6 +976,7 @@ def parse_maersk(pdf_text: str, use_web_search: bool = True):
         pod_m = re.search(r"(?:Final Disch|Vessel Disch|Del):\s*([^,\n]+(?:,[^,\n]+)?)", chunk, re.IGNORECASE)
         pod_raw = pod_m.group(1).strip().upper() if pod_m else "LOME"
         port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], pod_raw)
 
         cont_summary_m = re.search(
             r"(?:^|\n)[ \t]*([^\n]*\d+\s*X\s*\d{2}\s*(?:DRY|REEF|OPEN|HC|HR)[^\n]*)\n[ \t]*(?:CY|SD|FCL)/(?:CY|SD|FCL)\b",
@@ -968,6 +1067,7 @@ def parse_maersk(pdf_text: str, use_web_search: bool = True):
                 continue
             c_tonnage = round(tonnage * (q_val / total_cont_qty), 2) if len(cont_matches) > 1 else tonnage
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": carrier, "AGENT": agent,
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": normalize_container(sz_str), "CONTQTY": q_val, "COMMODITY": comm, "TONNAGES": c_tonnage
@@ -1051,6 +1151,7 @@ def parse_msc(pages_text: list, use_web_search: bool = True):
             continue
 
         port_info = resolve_port_info(s["pod"], chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], s["pod"])
 
         cont_counts = {}
         tot_cont_m = re.search(r"Total No\. of containers:\s*([^\n]+)", chunk, re.IGNORECASE)
@@ -1101,6 +1202,7 @@ def parse_msc(pages_text: list, use_web_search: bool = True):
         for ctype, q_val in cont_counts.items():
             c_tonnage = round(tonnage * (q_val / total_cont_qty), 2) if len(cont_counts) > 1 else tonnage
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "MEDITERRANEAN SHIPPING COMPANY", "AGENT": "MSC GH. LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": ctype, "CONTQTY": q_val, "COMMODITY": comm, "TONNAGES": c_tonnage
@@ -1166,6 +1268,7 @@ def parse_grimaldi(pdf_text: str, use_web_search: bool = True):
             continue
 
         port_info = resolve_port_info(s["pod"], chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], s["pod"])
 
         cont_matches = re.findall(r"\b(\d+)\s*-\s*((?:20|40)\s*ft\.?[^\n\|]*)", chunk, re.IGNORECASE)
         cont_counts = {}
@@ -1211,6 +1314,7 @@ def parse_grimaldi(pdf_text: str, use_web_search: bool = True):
         for ctype, q_val in cont_counts.items():
             c_tonnage = round(tonnage * (q_val / total_cont_qty), 2) if len(cont_counts) > 1 else tonnage
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "GRIMALDI LINES", "AGENT": "GRIMALDI GHANA LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": ctype, "CONTQTY": q_val, "COMMODITY": comm, "TONNAGES": c_tonnage
@@ -1239,6 +1343,7 @@ def parse_ael(pdf_text: str, use_web_search: bool = True):
             continue
 
         port_info = resolve_port_info(last_pod, chunk, use_web_search)
+        transit_code = classify_transit(chunk, port_info[1], last_pod)
 
         is_breakbulk = "PALLETS IN HOLD" in chunk.upper()
         if is_breakbulk:
@@ -1262,6 +1367,7 @@ def parse_ael(pdf_text: str, use_web_search: bool = True):
 
         if tonnage > 0:
             rows.append({
+                "TRANSIT": transit_code,
                 "SHIP": ship, "SHIP LINE": "AFRICA EXPRESS LINE", "AGENT": "EOLIS GH. LTD",
                 "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
                 "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
@@ -1396,6 +1502,7 @@ if uploaded_files:
 
             for r in parsed:
                 r["MONTH"] = month_selected
+                r.setdefault("TRANSIT", "")
                 all_extracted_rows.append(r)
 
             progress_bar.progress((idx + 1) / len(uploaded_files))
@@ -1411,8 +1518,8 @@ if uploaded_files:
 
         if all_extracted_rows:
             df = pd.DataFrame(all_extracted_rows)
-            col_order = ["MONTH", "SHIP", "SHIP LINE", "AGENT", "PORT", "CTRY", "RANGE", "CONTYPE", "CONTQTY", "COMMODITY", "TONNAGES"]
-            df = df[col_order]
+            col_order = ["MONTH", "TRANSIT", "SHIP", "SHIP LINE", "AGENT", "PORT", "CTRY", "RANGE", "CONTYPE", "CONTQTY", "COMMODITY", "TONNAGES"]
+            df = df.reindex(columns=col_order)
             df["CONTQTY"] = pd.to_numeric(df["CONTQTY"], errors="coerce").astype("Int64")
             df["TONNAGES"] = pd.to_numeric(df["TONNAGES"], errors="coerce")
             st.session_state["coded_df"] = df
@@ -1427,7 +1534,7 @@ if show_debug_text and st.session_state.get("debug_previews"):
 
 if st.session_state.get("coded_df") is not None:
     df_display = st.session_state["coded_df"]
-    col_order = ["MONTH", "SHIP", "SHIP LINE", "AGENT", "PORT", "CTRY", "RANGE", "CONTYPE", "CONTQTY", "COMMODITY", "TONNAGES"]
+    col_order = ["MONTH", "TRANSIT", "SHIP", "SHIP LINE", "AGENT", "PORT", "CTRY", "RANGE", "CONTYPE", "CONTQTY", "COMMODITY", "TONNAGES"]
 
     st.success(f"Successfully processed and coded {len(df_display)} manifest rows!")
     st.subheader("Interactive Review Screen (Edit if needed)")
