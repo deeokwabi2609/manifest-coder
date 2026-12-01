@@ -1,83 +1,3 @@
-I found the exact reasons why your app failed to code these ONE (Ocean Network
-Express) manifests properly:
-
-Root Causes in the Current Code
-
-1.  parse_one searches the entire PDF for 5b.Port of discharge instead of
-    per-page headers
-
-      - On this ONE layout (OUTWARD FOREIGN CARGO MANIFEST), 5b.Port of
-        discharge and Final destination are in the top header of each page, not
-        inside each B/L row.
-      - When parse_one didn't find them inside a B/L chunk, it fell back to
-        searching pdf_text from Page 1—causing later B/Ls (NG-APAPA, NG-LEKKI,
-        IN-KOLKATA, JP-NAGOYA, TH-LAT KRABANG, etc.) to inherit Page 1's port
-        (CN-NINGBO, ZHEJIANG) or fail with "DURBAN"/"OH".
-
-2.  Weight column (1) 164,340.00 (362,303.96 LBS)) wasn't matched
-
-      - parse_one required KGS or MT immediately after the number (1) 3,281.80
-        KGS). In this manifest, the gross weight column has 1) 164,340.00
-        (362,303.96 LBS) (with ( ... LBS) instead of KGS), and B/Ls without
-        TOTAL GROSS WEIGHT: in the description box (e.g.,
-        pages 3, 4, 5, 8, 13, 14, 15, 18) ended up with tonnage = 0.0 and were
-        silently dropped.
-      - Also, GROSS WEIGHT - 56,080.00 (with a hyphen instead of :) on page 3
-        wasn't matched.
-
-3.  1.Name of ship regex failed on CHIBA C 637E and EA JERSEY 036E
-
-      - In flattened text, 1.Name of ship 2.Port where report is mode Vessel IMO
-        No. Page No. CHIBA C 637E 9492713 1 puts other header labels between
-        1.Name of ship and the vessel name, and the 3-digit voyage codes (637E,
-        036E) weren't stripped by \b\d{4}[A-Z]?\b.
-
-4.  B/L chunking & multi-page B/Ls
-
-      - parse_one required ONEY... at the very start of a line
-        ((?:^|\n)\s*ONEY...), and stopped chunks at \n\s*OUTWARD, which breaks
-        when columns merge on the same horizontal line or when a B/L spans
-        multiple pages (e.g., ONEYTEMG01159400 across pages 4–5).
-
-5.  Commodity & Port Mapping gaps uncovered by these two PDFs
-
-      - MONOCRYSTALLINE SILICON WAFER (pages 4–5) matched "WAFER" in LPE
-        (biscuits/wafers) instead of LME (solar/electronic components).
-      - ALUMINIUM ALLOY ADC-12 (page 13, HS 7601.20) missed LAL because LAL only
-        checked for "INGOT" or "WIRE".
-      - PALM ACID OIL (page 10, HS 38231900) missed LCH because parse_one
-        stopped extracting description before HS CODE and didn't pass hs_code to
-        classify_commodity, causing "OIL" to fall into LPE.
-      - PPCP REGRIND (page 11, HS 3902 1000) and POLYESTER STAPLE FIBRE (page 8)
-        were missing rules in LCH / LPE.
-      - resolve_port_info stripped country prefixes like IN-, JP-, MY-, TH-, CN-
-        before checking PORT_MAP, discarding the country info for ports not
-        listed in PORT_MAP (KOLKATA, NAGOYA, PASIR GUDANG, LAT KRABANG,
-        SANSHAN).
-
-What I Fixed in the Updated Code Below
-
-  - Column- & page-aware ONE parser (parse_one): Uses PyMuPDF word coordinates
-    (pages_words) to cleanly separate Shipper/Consignee, B/L. NO.,
-    Marks/Containers, Description, and 1)Gross WGT-KGS columns without column
-    bleeding, reads 1.Name of ship, 5b.Port of discharge, and Final destination
-    from each page's header, and stitches multi-page B/Ls together (while
-    keeping full OCR/text fallback for scanned PDFs and older ONE layouts).
-  - Empty containers: Strictly ignores EMPTY CONTAINER (ONE) and .00 weight
-    rows.
-  - Preserved ISO port prefixes + added ports: Keeps IN-, JP-, MY-, TH-, CN-,
-    etc. as a fallback in resolve_port_info, and adds KOLKATA, NAGOYA, PASIR
-    GUDANG, LAT KRABANG, and SANSHAN to PORT_MAP.
-  - Commodity fixes: Passes extracted HS CODE in parse_one, classifies SILICON
-    WAFER/MONOCRYSTALLINE as LME, ALUMINIUM ALLOY / HS 7601 as LAL, PPCP REGRIND
-    / PALM ACID OIL / HS 3902 as LCH, and POLYESTER STAPLE FIBRE as LPE.
-  - Carrier router fix: Prevents Maersk manifests on slot-chartered CMA CGM
-    vessels from being misrouted to parse_cma_cgm.
-
-Complete Updated Code
-
-Replace your existing script with this updated version:
-
 import streamlit as st
 import pandas as pd
 import fitz  # PyMuPDF
@@ -469,7 +389,7 @@ def classify_commodity(desc: str, hs_code: str = "", use_web_search: bool = Fals
         if re.search(r"\bALUMIN[I]?UM\s+(?:ALLOY\s+)?INGOT", text_to_check) or any(k in text_to_check for k in ["ALUMINIUM ALLOY", "ALUMINUM ALLOY", "ALUMINIUM WIRE ROD", "ALUMINUM WIRE"]) or hs_clean.startswith("7601"):
             return "LAL"
 
-        # 6b. Oils/Lubricants/Resins that contain machinery words
+        # 6b. Oils/Lubricants/Resins that contain machinery or food words
         if any(k in text_to_check for k in ["ENGINE OIL", "MOTOR OIL", "LUBRICATING OIL", "LUBRICANT", "PALM ACID OIL"]):
             return "LCH"
 
@@ -804,20 +724,36 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
         if not words:
             continue
 
-        # Locate table column header row ("B/L.", "Marks", "Description", "1)Gross")
-        hdr_bl = next((w for w in words if re.match(r"^B/L\.?$", w[4], re.IGNORECASE) and w[1] < 250), None)
-        hdr_desc = next((w for w in words if w[4].lower() == "description" and w[1] < 250), None)
-        hdr_wgt = next((w for w in words if re.match(r"^1\)?gross", w[4], re.IGNORECASE) and w[1] < 250), None)
-        if not (hdr_bl and hdr_wgt):
-            continue
+        max_y = max(w[3] for w in words)
+        hdr_y_cap = max_y * 0.45
 
+        # Locate table column header row ("B/L. NO.", "1)Gross WGT-KGS")
+        hdr_bl = next((w for w in words if re.match(r"^B/L\.?$", w[4], re.IGNORECASE) and w[1] < hdr_y_cap), None)
+        if not hdr_bl:
+            continue
+        hdr_wgt = next(
+            (w for w in words if re.match(r"^1\)?gross", w[4], re.IGNORECASE) and abs(w[1] - hdr_bl[1]) <= 20.0),
+            None
+        )
+        if not hdr_wgt:
+            continue
+        hdr_desc = next(
+            (w for w in words if w[4].lower() == "description" and abs(w[1] - hdr_bl[1]) <= 20.0),
+            None
+        )
+
+        # Account for multi-line column headers like "Proof of\nUnion\nStatus"
+        hdr_band_words = [w for w in words if (hdr_bl[1] - 12.0) <= w[1] <= (hdr_bl[1] + 45.0) and w[4].lower() != "(mn)"]
         table_top_y = max(hdr_bl[3], hdr_wgt[3]) + 4.0
+        for hw in hdr_band_words:
+            if hw[4].lower() in ("status", "no.", "kgs", "wgt-kgs", "2)meas-cbm", "goods"):
+                table_top_y = max(table_top_y, hw[3] + 4.0)
 
         # Extract Ship Name from header (only once if not yet found)
         if ship == "UNKNOWN VESSEL":
-            lbl_ship = next((w for w in words if re.match(r"^1\.?name$", w[4], re.IGNORECASE) and w[1] < 200), None)
-            lbl_imo = next((w for w in words if w[4].upper() == "IMO" and w[1] < 200), None)
-            lbl_nat = next((w for w in words if re.match(r"^3\.?nationality", w[4], re.IGNORECASE) and w[1] < 200), None)
+            lbl_ship = next((w for w in words if re.match(r"^1\.?name$", w[4], re.IGNORECASE) and w[1] < hdr_bl[1]), None)
+            lbl_imo = next((w for w in words if w[4].upper() == "IMO" and w[1] < hdr_bl[1]), None)
+            lbl_nat = next((w for w in words if re.match(r"^3\.?nationality", w[4], re.IGNORECASE) and w[1] < hdr_bl[1]), None)
             if lbl_ship:
                 x_min = lbl_ship[0] - 8.0
                 x_max = (lbl_imo[0] - 40.0) if lbl_imo else (hdr_wgt[0] - 20.0)
@@ -832,15 +768,15 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
                     ship = _clean_one_ship_name(ship_txt)
 
         # Extract per-page 5b.Port of discharge and Final destination
-        lbl_5b = next((w for w in words if re.match(r"^5b\.?port", w[4], re.IGNORECASE) and w[1] < 220), None)
-        lbl_fd = next((w for w in words if w[4].lower() == "final" and w[1] < 220), None)
-        lbl_sail = next((w for w in words if w[4].lower() == "sailing" and w[1] < 220), None)
+        lbl_5b = next((w for w in words if re.match(r"^5b\.?port", w[4], re.IGNORECASE) and w[1] < hdr_bl[1]), None)
+        lbl_fd = next((w for w in words if w[4].lower() == "final" and w[1] < hdr_bl[1]), None)
+        lbl_sail = next((w for w in words if w[4].lower() == "sailing" and w[1] < hdr_bl[1]), None)
 
         page_pod = ""
         page_final_dest = ""
         if lbl_5b and lbl_fd:
             y_val_min = max(lbl_5b[3], lbl_fd[3]) + 1.0
-            y_val_max = table_top_y - 18.0
+            y_val_max = hdr_bl[1] - 6.0
             pod_words = [
                 w for w in words
                 if (lbl_5b[0] - 10.0) <= w[0] < (lbl_fd[0] - 8.0) and y_val_min <= ((w[1] + w[3]) / 2.0) <= y_val_max
@@ -855,7 +791,7 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
             page_final_dest = re.sub(r"\s+", " ", words_to_lines(fd_words)).strip().upper()
 
         if not page_pod and not page_final_dest:
-            hdr_lines = words_to_lines([w for w in words if w[3] < table_top_y - 12.0])
+            hdr_lines = words_to_lines([w for w in words if w[3] < hdr_bl[1] - 4.0])
             iso_ports = re.findall(
                 r"\b([A-Z]{2}-[A-Z][A-Z0-9 ,.-]+?)(?=\s+[A-Z]{2}-[A-Z]|\s+\d{4}-\d{2}-\d{2}|\n|$)",
                 hdr_lines
@@ -865,15 +801,18 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
             if len(iso_ports) >= 3:
                 page_final_dest = iso_ports[2].strip().upper()
 
-        # Determine exact column dividers (snapping to PDF vertical lines if available)
-        lbl_notify = next((w for w in words if w[4].upper() == "PARTY" and w[1] < 250), None)
-        lbl_no_dot = next((w for w in words if w[4].upper() == "NO." and w[0] > hdr_bl[0] and w[0] < hdr_bl[0] + 60 and w[1] < 250), None)
-        lbl_marks = next((w for w in words if re.match(r"^6\.?$", w[4]) and w[1] < 250), None)
-        lbl_status = next((w for w in words if w[4].lower() == "status" and w[1] < 250), None)
-        lbl_no_kind = next((w for w in words if w[4].lower() == "no." and w[0] > (lbl_marks[0] if lbl_marks else hdr_bl[0]) and w[1] < 250), None)
-        lbl_goods = next((w for w in words if w[4].lower() == "goods" and w[1] < 250), None)
-        lbl_wgt_kgs = next((w for w in words if "WGT-KGS" in w[4].upper() and w[1] < 250), None)
-        lbl_freight = next((w for w in words if w[4].lower() == "freight" and w[1] < 250), None)
+        # Determine column dividers (snapping to PDF vertical lines if available)
+        lbl_notify = next((w for w in words if w[4].upper() == "PARTY" and abs(w[1] - hdr_bl[1]) <= 20.0), None)
+        lbl_no_dot = next((w for w in words if w[4].upper() == "NO." and hdr_bl[0] < w[0] < hdr_bl[0] + 65.0 and abs(w[1] - hdr_bl[1]) <= 20.0), None)
+        lbl_marks = next((w for w in words if re.match(r"^6\.?$", w[4]) and abs(w[1] - hdr_bl[1]) <= 20.0), None)
+        lbl_status = next((w for w in words if w[4].lower() == "status" and (hdr_bl[1] - 10.0) <= w[1] <= table_top_y), None)
+        lbl_no_kind = next(
+            (w for w in words if w[4].lower() == "no." and w[0] > (lbl_marks[0] if lbl_marks else hdr_bl[0] + 65.0) and abs(w[1] - hdr_bl[1]) <= 20.0),
+            None
+        )
+        lbl_goods = next((w for w in words if w[4].lower() == "goods" and abs(w[1] - hdr_bl[1]) <= 20.0), None)
+        lbl_wgt_kgs = next((w for w in words if "WGT-KGS" in w[4].upper() and abs(w[1] - hdr_bl[1]) <= 20.0), None)
+        lbl_freight = next((w for w in words if w[4].lower() == "freight" and abs(w[1] - hdr_bl[1]) <= 20.0), None)
 
         x_bl_left = ((lbl_notify[2] + hdr_bl[0]) / 2.0) if lbl_notify else (hdr_bl[0] - 25.0)
         x_marks_left = (((lbl_no_dot[2] if lbl_no_dot else hdr_bl[2]) + (lbl_marks[0] if lbl_marks else hdr_bl[2] + 30.0)) / 2.0)
@@ -921,8 +860,8 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
                 assign_words_to_bl(current_bl, body_words)
             continue
 
-        # Any rows at top of page before the first B/L anchor belong to the previous page's B/L
-        first_y_split = bl_anchors[0][0] - 6.0
+        # Continuation lines at top of page before the first B/L anchor belong to previous page's B/L
+        first_y_split = bl_anchors[0][0] - 8.0
         pre_words = [w for w in body_words if w[1] < first_y_split]
         if pre_words and current_bl is not None:
             assign_words_to_bl(current_bl, pre_words)
@@ -930,8 +869,8 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
         for idx, (y_bl, bl_no) in enumerate(bl_anchors):
             if current_bl is not None:
                 shipments.append(current_bl)
-            y_start = y_bl - 6.0
-            y_end = (bl_anchors[idx + 1][0] - 6.0) if (idx + 1 < len(bl_anchors)) else 1e9
+            y_start = y_bl - 8.0
+            y_end = (bl_anchors[idx + 1][0] - 8.0) if (idx + 1 < len(bl_anchors)) else 1e9
             slice_words = [w for w in body_words if y_start <= w[1] < y_end]
             current_bl = {
                 "bl": bl_no,
@@ -956,13 +895,11 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
         if is_empty_equipment(f"{desc_txt}\n{marks_txt}"):
             continue
 
-        # Prefer Final destination, fall back to 5b.Port of discharge
         dest_raw = s["final_dest"] or s["pod"] or "DURBAN"
         combined_chunk = f"{shipper_txt}\n{desc_txt}"
         port_info = resolve_port_info(dest_raw, combined_chunk, use_web_search)
         transit_code = classify_transit(combined_chunk, port_info[1], dest_raw)
 
-        # Extract Gross Weight (prefer "1) <val>" in 1)Gross WGT-KGS column, fallback to desc_txt)
         tonnage = 0.0
         w_col_m = re.search(r"1\)\s*([\d,\.]+)(?:\s*(MTS|MT|KGS|KG))?", wgt_txt, re.IGNORECASE)
         if w_col_m:
@@ -1028,17 +965,14 @@ def _parse_one_tabular_pages(pages_words: list, pages_vlines: list = None, use_w
 
 def parse_one(pdf_text: str, use_web_search: bool = True, pages_y_lines: list = None, pages_words: list = None, pages_vlines: list = None):
     """Universal parser for all ONE (Ocean Network Express) manifest variants."""
-    # Prefer coordinate-based tabular extraction when native PDF word boxes are available
     if pages_words and any(pages_words):
         tabular_rows = _parse_one_tabular_pages(pages_words, pages_vlines, use_web_search)
         if tabular_rows:
             return tabular_rows
-        # If every B/L in a valid tabular ONE manifest was empty containers, stop cleanly
         joined_words = " ".join(w[4] for pg in pages_words for w in pg).upper()
         if "EMPTY CONTAINER" in joined_words and "1.NAME OF SHIP" in joined_words:
             return []
 
-    # Text / OCR fallback for scanned ONE PDFs and legacy ONE manifest layouts
     rows = []
     source_text = "\n".join(pages_y_lines) if pages_y_lines else pdf_text
 
@@ -1059,7 +993,6 @@ def parse_one(pdf_text: str, use_web_search: bool = True, pages_y_lines: list = 
         if ship_m2:
             ship = _clean_one_ship_name(ship_m2.group(1))
 
-    # Split page-by-page when pages_y_lines is provided so page headers stay bound to each B/L
     if pages_y_lines:
         shipments = []
         current_bl = None
@@ -1149,7 +1082,6 @@ def parse_one(pdf_text: str, use_web_search: bool = True, pages_y_lines: list = 
                 })
         return rows
 
-    # Legacy single-string fallback
     bl_numbers = list(dict.fromkeys(re.findall(r"\b(ONEY[A-Z0-9]{8,15})\b", pdf_text)))
     if not bl_numbers:
         bl_numbers = list(dict.fromkeys(re.findall(r"\b([A-Z]{4}\d{8,12})\b", pdf_text)))
@@ -1981,7 +1913,7 @@ if uploaded_files:
             elif "PACIFIC INTERNATIONAL" in upper_text or "KOTA SYDNEY" in upper_text or (re.search(r"\bPIL\b", upper_text) and ("OUTWARD" in upper_text or "5B.PORT OF DISCHARGE" in upper_text)):
                 carrier_detected = "PIL"
                 parsed = parse_pil(full_text, enable_web_search)
-          elif "GOLD STAR" in upper_text or "GOSUTEM" in upper_text or "GOSUTAK" in upper_text or "CONDOR 630/E" in upper_text:
+            elif "GOLD STAR" in upper_text or "GOSUTEM" in upper_text or "GOSUTAK" in upper_text or "CONDOR 630/E" in upper_text:
                 carrier_detected = "GOLD STAR"
                 parsed = parse_goldstar(full_text, enable_web_search)
             elif "ARKAS" in upper_text or re.search(r"\bARKU\d{5,}\b", upper_text) or "MICHEL A" in upper_text:
@@ -2073,4 +2005,3 @@ if st.session_state.get("coded_df") is not None:
         file_name=f"{export_month} {current_year} CODING.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
-                
