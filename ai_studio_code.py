@@ -14,6 +14,12 @@ st.set_page_config(page_title="Ghana Export Manifest Auto-Coder", layout="wide")
 # 0. SECURITY GATE
 # ==========================================
 
+def get_access_password() -> str:
+    try:
+        return st.secrets["ACCESS_PASSWORD"]
+    except Exception:
+        return "GsaMeta@123"
+
 def check_password():
     if st.session_state.get("password_correct"):
         return True
@@ -24,7 +30,7 @@ def check_password():
         submitted = st.form_submit_button("Enter", type="primary")
 
     if submitted:
-        if pwd == "GsaMeta@123":
+        if pwd == get_access_password():
             st.session_state["password_correct"] = True
             st.rerun()
         else:
@@ -63,7 +69,7 @@ COUNTRY_MAP = {
     "SPAIN": ("SP", "ME"), "ITALY": ("IT", "ME"), "GREECE": ("GC", "ME"),
     "PORTUGAL": ("PG", "ME"), "TURKEY": ("TU", "ME"), "TURKIYE": ("TU", "ME"),
     "CYPRUS": ("CY", "ME"), "ROMANIA": ("RM", "ME"), "BULGARIA": ("BU", "ME"),
-    "CANARY ISLANDS": ("CI", "ME"),
+    "CANARY ISLANDS": ("CI", "ME"), "SYRIA": ("SY", "ME"),
 
     "INDIA": ("IN", "FE"), "CHINA": ("CH", "FE"), "JAPAN": ("JP", "FE"),
     "SOUTH KOREA": ("SK", "FE"), "KOREA": ("SK", "FE"), "VIETNAM": ("VT", "FE"),
@@ -77,7 +83,7 @@ COUNTRY_MAP = {
     "BRAZIL": ("BZ", "OH"), "ARGENTINA": ("AR", "OH"), "AUSTRALIA": ("AU", "OH"),
     "NEW ZEALAND": ("NZ", "OH"), "UNITED ARAB EMIRATES": ("AE", "OH"), "UAE": ("AE", "OH"),
     "DUBAI": ("AE", "OH"), "SAUDI ARABIA": ("SB", "OH"), "JORDAN": ("JD", "OH"),
-    "ISRAEL": ("IL", "OH")
+    "ISRAEL": ("IL", "OH"), "GUYANA": ("GY", "OH")
 }
 
 PORT_MAP = {
@@ -89,32 +95,47 @@ PORT_MAP = {
     "DOUALA": ("DL", "CM", "AF"), "DURBAN": ("DR", "SA", "AF"), "CAPETOWN": ("CN", "SA", "AF"),
     "CAPE TOWN": ("CN", "SA", "AF"), "PORT ELIZABETH": ("PE", "SA", "AF"), "TEMA": ("TM", "GH", "AF"),
     "TAKORADI": ("TD", "GH", "AF"), "DAR ES SALAAM": ("ES", "TZ", "AF"), "CONAKRY": ("CN", "GN", "AF"),
-    "FREETOWN": ("OH", "SL", "AF"),
-    "ANTWERP": ("AT", "BG", "CT"), "AMSTERDAM": ("AM", "NL", "CT"), "ROTTERDAM": ("RM", "NL", "CT"),
+    "FREETOWN": ("OH", "SL", "AF"), "BANJUL": ("OH", "GM", "AF"),
+    "TANGER MED": ("OH", "MC", "AF"), "TANGIER": ("OH", "MC", "AF"), "TANGER": ("OH", "MC", "AF"),
+
+    "ANTWERP": ("AT", "BG", "CT"), "ANTWERPEN": ("AT", "BG", "CT"),
+    "AMSTERDAM": ("AM", "NL", "CT"), "ROTTERDAM": ("RM", "NL", "CT"),
     "HAMBURG": ("HM", "GR", "CT"), "BREMERHAVEN": ("BM", "GR", "CT"), "LE HAVRE": ("LH", "FR", "CT"),
     "DUNKERQUE": ("DK", "FR", "CT"), "DUNKIRK": ("DK", "FR", "CT"), "PORT VENDRES": ("BD", "FR", "CT"),
     "FOS SUR MER": ("OH", "FR", "CT"), "MARSEILLE": ("MS", "FR", "CT"), "ROUEN": ("RN", "FR", "CT"),
+    "MONTOIR DE BRETAGNE": ("OH", "FR", "CT"), "MONTOIR-DE-BRETAGNE": ("OH", "FR", "CT"),
+    "MONTOIR": ("OH", "FR", "CT"), "FREDERICIA": ("OH", "DK", "CT"),
     "GDYNIA": ("GA", "PL", "CT"), "GDANSK": ("GK", "PL", "CT"), "ZEEBRUGGE": ("ZB", "BG", "CT"),
     "TALLINN": ("OH", "ET", "CT"), "SAINT PETERSBURG": ("OH", "RU", "CT"),
+
     "TILBURY": ("TY", "UK", "UK"), "LIVERPOOL": ("LV", "UK", "UK"), "LONDON": ("LD", "UK", "UK"),
-    "FELIXSTOWE": ("FX", "UK", "UK"), "DUBLIN": ("DU", "IR", "UK"), "BELFAST": ("BT", "IR", "UK"),
-    "CORK": ("OH", "IR", "UK"),
+    "FELIXSTOWE": ("FX", "UK", "UK"), "SOUTHAMPTON": ("OH", "UK", "UK"),
+    "DUBLIN": ("DU", "IR", "UK"), "BELFAST": ("BT", "IR", "UK"), "CORK": ("OH", "IR", "UK"),
+
     "BARCELONA": ("BC", "SP", "ME"), "VALENCIA": ("VL", "SP", "ME"), "ALGECIRAS": ("AR", "SP", "ME"),
     "GENOA": ("GE", "IT", "ME"), "LIVORNO": ("LO", "IT", "ME"), "NAPLES": ("NS", "IT", "ME"),
     "ISTANBUL": ("IL", "TU", "ME"), "IZMIT": ("OH", "TU", "ME"), "AMBARLI": ("OH", "TU", "ME"),
-    "MARPORT": ("OH", "TU", "ME"), "GEBZE": ("OH", "TU", "ME"), "PIRAEUS": ("PI", "GC", "ME"),
-    "ALEXANDRIA": ("OH", "EY", "AF"),
+    "MARPORT": ("OH", "TU", "ME"), "GEBZE": ("OH", "TU", "ME"), "MERSIN": ("OH", "TU", "ME"),
+    "PIRAEUS": ("PI", "GC", "ME"), "LATTAKIA": ("OH", "SY", "ME"), "ALEXANDRIA": ("OH", "EY", "AF"),
+
     "SHANGHAI": ("SH", "CH", "FE"), "NINGBO": ("OH", "CH", "FE"), "QINGDAO": ("OH", "CH", "FE"),
     "XIAMEN": ("OH", "CH", "FE"), "NANSHA": ("OH", "CH", "FE"), "SHEKOU": ("OH", "CH", "FE"),
     "HONGKONG": ("HK", "HK", "FE"), "HONG KONG": ("HK", "HK", "FE"),
     "BUSAN": ("BU", "SK", "FE"), "INCHEON": ("OH", "SK", "FE"),
     "SINGAPORE": ("SG", "SG", "FE"), "PORT KLANG": ("OH", "MY", "FE"), "PENANG": ("PM", "MY", "FE"),
-    "HO CHI MINH": ("OH", "VT", "FE"), "MUMBAI": ("BY", "IN", "FE"), "NHAVA SHEVA": ("OH", "IN", "FE"),
-    "MUNDRA": ("OH", "IN", "FE"), "CHENNAI": ("MD", "IN", "FE"), "TUTICORIN": ("OH", "IN", "FE"),
+    "HO CHI MINH": ("OH", "VT", "FE"), "VUNG TAU": ("OH", "VT", "FE"),
+    "LAEM CHABANG": ("OH", "TH", "FE"),
+    "MUMBAI": ("BY", "IN", "FE"), "NHAVA SHEVA": ("OH", "IN", "FE"),
+    "MUNDRA": ("OH", "IN", "FE"), "MANGALORE": ("OH", "IN", "FE"),
+    "CHENNAI": ("MD", "IN", "FE"), "TUTICORIN": ("OH", "IN", "FE"),
     "VISAKHAPATNAM": ("OH", "IN", "FE"), "YOKOHAMA": ("YK", "JP", "FE"), "TOKYO": ("TK", "JP", "FE"),
+    "COLOMBO": ("OH", "SR", "FE"),
+
     "NEW YORK": ("NY", "US", "NA"), "SAVANNAH": ("SV", "US", "NA"), "HOUSTON": ("HO", "US", "NA"),
     "MONTREAL": ("OH", "CN", "NA"),
-    "COLOMBO": ("OH", "SR", "FE")
+
+    "SALVADOR": ("OH", "BZ", "OH"),
+    "FUJAIRAH": ("OH", "AE", "OH"), "JEBEL ALI": ("OH", "AE", "OH")
 }
 
 SORTED_PORTS = sorted(PORT_MAP.items(), key=lambda x: len(x[0]), reverse=True)
@@ -151,11 +172,16 @@ def fast_web_lookup(term: str) -> str:
 def resolve_port_info(pod_raw: str, full_chunk: str = "", use_web_search: bool = True) -> tuple:
     clean_pod = pod_raw.upper().strip()
     clean_pod = re.sub(
-        r"\b(?:CN|IN|NG|SG|GH|ZA|LK|FR|SP|ES|IT|DE|NL|BE|GB|UK|US|CA|MY|VN|TH|JP|KR|BR|AE|SA|TG|BJ|CI|SN|CM|CG|GA|TZ|KE|EG|MA|TR|PT|GR|PL|IE|AU|NZ|PH|ID|PK|BD|TW|HK|MX|AR)\s*-\s*",
+        r"\b(?:CN|IN|NG|SG|GH|ZA|LK|FR|SP|ES|IT|DE|NL|BE|GB|UK|US|CA|MY|VN|TH|JP|KR|BR|AE|SA|TG|BJ|CI|SN|CM|CG|GA|TZ|KE|EG|MA|TR|PT|GR|PL|IE|AU|NZ|PH|ID|PK|BD|TW|HK|MX|AR|GY)\s*-\s*",
         "",
         clean_pod
     )
     clean_pod = re.sub(r"\bGH\b", "", clean_pod).strip()
+
+    if re.search(r",\s*GY\b", clean_pod):
+        return ("OH", "GY", "OH")
+    if re.search(r",\s*IR\b", clean_pod):
+        return ("OH", "IR", "UK")
 
     for k, v in SORTED_PORTS:
         if re.search(rf"\b{re.escape(k)}\b", clean_pod):
@@ -165,19 +191,12 @@ def resolve_port_info(pod_raw: str, full_chunk: str = "", use_web_search: bool =
         if re.search(rf"\b{re.escape(c_name)}\b", clean_pod):
             return ("OH", c_code, r_code)
 
-    if re.search(r",\s*IR\b", clean_pod):
-        return ("OH", "IR", "UK")
-
-    if full_chunk:
-        upper_chunk = full_chunk.upper()
-        for c_name, (c_code, r_code) in SORTED_COUNTRIES:
-            if re.search(rf"(?:,|\n)\s*{re.escape(c_name)}\b", upper_chunk):
-                return ("OH", c_code, r_code)
-
     if use_web_search and len(clean_pod) > 2:
         res = fast_web_lookup(f"{clean_pod} seaport port city country")
         if res:
             for c_name, (c_code, r_code) in SORTED_COUNTRIES:
+                if c_name == "GHANA":
+                    continue
                 if re.search(rf"\b{re.escape(c_name)}\b", res):
                     return ("OH", c_code, r_code)
             if "AFRICA" in res:
@@ -186,6 +205,14 @@ def resolve_port_info(pod_raw: str, full_chunk: str = "", use_web_search: bool =
                 return ("OH", "OH", "CT")
             if "ASIA" in res:
                 return ("OH", "OH", "FE")
+
+    if full_chunk:
+        upper_chunk = full_chunk.upper()
+        for c_name, (c_code, r_code) in SORTED_COUNTRIES:
+            if c_name == "GHANA":
+                continue
+            if re.search(rf"(?:,|\n)\s*{re.escape(c_name)}\b", upper_chunk):
+                return ("OH", c_code, r_code)
 
     return ("OH", "OH", "AF")
 
@@ -208,6 +235,8 @@ def classify_commodity(desc: str, hs_code: str = "", use_web_search: bool = Fals
             return "LCP"
 
         # 3. Fresh Produce & Agricultural Commodities
+        if "BANANA PUREE" in text_to_check:
+            return "LPE"
         if ("BANANA" in text_to_check and "CONDOM" not in text_to_check) or hs_clean.startswith("0803"):
             return "LBN"
         if any(k in text_to_check for k in ["PINEAPPLE JUICE", "CANNED PINEAPPLE", "MANGO JUICE", "JUICE DRINK"]) or hs_clean.startswith(("2008", "2009")):
@@ -222,16 +251,16 @@ def classify_commodity(desc: str, hs_code: str = "", use_web_search: bool = Fals
             return "LSH"
 
         # Ethnic / mixed foodstuff containers before single-ingredient LNO/LFI/LCH/LRB triggers
-        if any(k in text_to_check for k in ["ASSORTED FOOD", "FOOD ITEMS", "FOODSTUFF", "GARI", "CASSAVA DOUGH", "CASSAVA FLOUR", "CORN DOUGH", "PALM SOUP", "PALM BASE", "PALM OIL", "TOMBROWN", "TOM BROWN", "HAUSA KOKO", "TUOZAAFI", "INDOMIE", "NOODLES", "ALOMO BITTERS", "CLUB BEER", "PLANTAIN FUFU", "CERELAC"]):
+        if any(k in text_to_check for k in ["ASSORTED FOOD", "FOOD ITEMS", "FOODSTUFF", "THERAPEUTIC FOOD", "GARI", "CASSAVA DOUGH", "CASSAVA FLOUR", "CORN DOUGH", "PALM SOUP", "PALM BASE", "PALM OIL", "TOMBROWN", "TOM BROWN", "HAUSA KOKO", "TUOZAAFI", "INDOMIE", "NOODLES", "ALOMO BITTERS", "CLUB BEER", "PLANTAIN FUFU", "CERELAC", "SOYABEAN OIL"]):
             return "LPE"
 
-        if any(k in text_to_check for k in ["TOBACCO", "GINGER", "CHILLI", "TURMERIC", "SESAME", "SEEDS", "COCONUT", "COIR", "COCOPEAT", "PEPPER", "CASHEW SHELL", "COCOA SHELL", "CHARCOAL", "TAMARIND"]) or hs_clean.startswith(("0813", "0904", "0910", "1207", "2401", "5305")):
+        if any(k in text_to_check for k in ["TOBACCO", "GINGER", "CHILLI", "TURMERIC", "SESAME", "SEEDS", "COCONUT", "COIR", "COCOPEAT", "PEPPER", "CASHEW SHELL", "COCOA SHELL", "CHARCOAL", "TAMARIND", "SOYA BEAN", "SOYABEAN", "SOYBEAN", "SPICES"]) or hs_clean.startswith(("0813", "0904", "0910", "1201", "1207", "2401", "5305")):
             return "LNO"
 
         # 4. Fish & Meat (check Canned/Pouched Fish LFS before Frozen Fish/Meat LFI)
-        if any(k in text_to_check for k in ["CANNED TUNA", "POUCHED TUNA", "CANNED FISH", "CANNED MACKEREL", "CANNED SARDINE"]) or hs_clean.startswith("1604"):
+        if any(k in text_to_check for k in ["CANNED TUNA", "POUCHED TUNA", "CANNED FISH", "CANNED MACKEREL", "CANNED SARDINE", "TONNO"]) or re.search(r"\bCANS?\b.*\bTUNA\b|\bTUNA\b.*\bCANS?\b", text_to_check) or hs_clean.startswith("1604"):
             return "LFS"
-        if any(k in text_to_check for k in ["TUNA", "FROZEN FISH", "BLACK SEA BREAM", "SKIPJACK", "YELLOWFIN", "MACKEREL", "SARDINE", "MEAT", "POULTRY", "CHICKEN", "BUFFALO", "PRAWNS", "SEAFOOD"]) or hs_clean.startswith(("0201", "0202", "0207", "0303", "0306")):
+        if any(k in text_to_check for k in ["TUNA", "FROZEN FISH", "FROZEN SARDINE", "FROZEN MULLET", "BLACK SEA BREAM", "SKIPJACK", "YELLOWFIN", "MACKEREL", "SARDINE", "MEAT", "POULTRY", "CHICKEN", "BUFFALO", "PRAWNS", "SEAFOOD"]) or hs_clean.startswith(("0201", "0202", "0207", "0303", "0306")):
             return "LFI"
 
         # 5. Timber, Lumber & Furniture
@@ -247,28 +276,32 @@ def classify_commodity(desc: str, hs_code: str = "", use_web_search: bool = Fals
             return "LMS"
         if any(k in text_to_check for k in ["NATURAL RUBBER", "RAW RUBBER", "CRUMB RUBBER", "TIRE", "TYRE", "TYRES", "TIRES", "TUBES", "CONDOM"]) or (has_word(text_to_check, ["RUBBER"]) and "PLASTIC RUBBER" not in text_to_check) or hs_clean.startswith(("4011", "4014")):
             return "LRB"
-        if any(k in text_to_check for k in ["ALUMINIUM INGOT", "ALUMINUM INGOT", "ALUMINIUM WIRE ROD", "ALUMINUM WIRE"]):
+        if re.search(r"\bALUMIN[I]?UM\s+(?:ALLOY\s+)?INGOT", text_to_check) or any(k in text_to_check for k in ["ALUMINIUM WIRE ROD", "ALUMINUM WIRE"]):
             return "LAL"
+
+        # 6b. Oils/Lubricants/Resins that contain machinery words (e.g., "ENGINE OIL") before LME
+        if any(k in text_to_check for k in ["ENGINE OIL", "MOTOR OIL", "LUBRICATING OIL", "LUBRICANT"]):
+            return "LCH"
 
         # 7. Vehicles/Cars (LVE), Trucks (LTR) & Machinery/Equipment (LME)
         if allow_vehicle_match:
             if hs_clean.startswith("8704") or any(k in text_to_check for k in ["FORKLIFT", "TRACTOR", "REFRIGERATED TRUCK", "PICKUP TRUCK"]) or (has_word(text_to_check, ["TRUCK", "TRUCKS"]) and "TIRE" not in text_to_check and "TYRE" not in text_to_check):
                 return "LTR"
 
-            is_part_or_non_car = any(k in text_to_check for k in ["CAR BATTERY", "CAR FITTING", "SPARE PART", "ACCESSOR", "MOTORCYCLE", "TRICYCLE", "ENGINE", "FILTER", "BRAKE", "BICYCLE", "BABY WALKER"])
+            is_part_or_non_car = any(k in text_to_check for k in ["CAR BATTERY", "CAR FITTING", "SPARE PART", "ACCESSOR", "MOTORCYCLE", "MOTOCYCLE", "TRICYCLE", "ENGINE", "FILTER", "BRAKE", "BICYCLE", "BABY WALKER"])
             has_vehicle_word = any(k in text_to_check for k in ["VEHICLE", "USED AUTO", "USED CAR", "USED CARS", "SECOND-HAND CAR", "SECOND-HAND CARS", "TOYOTA", "HYUNDAI", "MERCEDES", "MAZDA", "HONDA", "NISSAN", "LEXUS", "CHANGAN", "JETOUR", "AUTOS", "AUTORICKSHAW", "BAJAJ"]) or has_word(text_to_check, ["CARS"]) or hs_clean.startswith("8703")
             if has_vehicle_word and not is_part_or_non_car:
                 return "LVE"
 
-        if any(k in text_to_check for k in ["MACHINE", "ENGINE", "PUMP", "EQUIPMENT", "SPARE PARTS", "AUTO PARTS", "MOTORCYCLE", "TRICYCLE", "CAR BATTERY", "CAR FITTING", "WHEEL LOADER", "CRUSHER", "SOLAR PANEL", "SOLAR SYSTEM", "SOLAR MODULE", "BATTERY", "REFRIGERATOR", "FRIDGE", "CHEST FREEZER", "AIR CONDITION", "CEILING FAN", "STAND FAN", "WALL FAN", "FANS", "SPEAKER", "HOME APPLIANCE", "ELECTRONIC GOODS", "ALTERNATOR", "MOULDS", "LATHE", "INCENSE", "MATCHET", "AGRICULTURAL IMPLEMENT", "REFRIGERATING", "SHOVEL", "SPRAYER", "WRENCH", "HAND TOOLS"]) or hs_clean.startswith(("84", "85", "8201", "8204", "8205", "8708", "8711", "8714", "9018")):
+        if any(k in text_to_check for k in ["MACHINE", "ENGINE", "PUMP", "EQUIPMENT", "SPARE PARTS", "AUTO PARTS", "MOTORCYCLE", "MOTOCYCLE", "TRICYCLE", "CAR BATTERY", "CAR FITTING", "WHEEL LOADER", "CRUSHER", "SOLAR PANEL", "SOLAR SYSTEM", "SOLAR MODULE", "SOLAR STORAGE", "INVERTER", "BATTERY", "BATTERIES", "REFRIGERATOR", "FRIDGE", "CHEST FREEZER", "AIR CONDITION", "CEILING FAN", "STAND FAN", "WALL FAN", "FANS", "SPEAKER", "HOME APPLIANCE", "ELECTRONIC GOODS", "ALTERNATOR", "MOULDS", "LATHE", "INCENSE", "MATCHET", "AGRICULTURAL IMPLEMENT", "REFRIGERATING", "SHOVEL", "SPRAYER", "WRENCH", "HAND TOOLS"]) or has_word(text_to_check, ["TOOL", "TOOLS"]) or hs_clean.startswith(("84", "85", "8201", "8204", "8205", "8708", "8711", "8714", "9018")):
             return "LME"
 
-        # 8. Chemicals, Resins, Detergents & Lubricants
-        if any(k in text_to_check for k in ["CHEMICAL", "ZINC OXIDE", "CALCIUM", "RESIN", "POLYETHYLENE", "HDPE", "LLDPE", "EVA MATERIAL", "POLYETHER POLYOL", "PET FLAKES", "GYPSUM", "CHLORIDE", "ETHYL ACETATE", "HEXANE", "SOLVENT", "ACETATE", "MANGANESE", "ENZYMES", "BOSTIK", "DETERGENT", "WASHING POWDER", "COCAMIDOPROPYL", "LUBRICANT", "LUBRICATING", "PIGMENT", "DYESTUFF", "ULTRAMARINE", "PHOSPHIDE", "BENZOATE", "TIRE SEALER", "KAOLINITE", "POWERFLOW"]) or has_word(text_to_check, ["SALT"]) or hs_clean.startswith(("2501", "2507", "2520", "2710", "28", "29", "3206", "3402", "3506", "3507", "38", "3901", "3907", "7202")):
+        # 8. Chemicals, Resins, Detergents, Paints & Lubricants
+        if any(k in text_to_check for k in ["CHEMICAL", "ZINC OXIDE", "CALCIUM", "RESIN", "POLYETHYLENE", "HDPE", "LLDPE", "EVA MATERIAL", "POLYETHER POLYOL", "PET FLAKES", "PET REGRIND", "PET LUMPS", "POLYSTYRENE", "POLYMERIC BEADS", "POLYURETHANE", "POLYPROPYLENE", "PPR GRANULES", "GYPSUM", "CHLORIDE", "ETHYL ACETATE", "HEXANE", "SOLVENT", "ACETATE", "MANGANESE", "ENZYMES", "BOSTIK", "DETERGENT", "WASHING POWDER", "COCAMIDOPROPYL", "LUBRICANT", "LUBRICATING", "PIGMENT", "DYESTUFF", "ULTRAMARINE", "PHOSPHIDE", "BENZOATE", "TIRE SEALER", "KAOLINITE", "POWERFLOW", "PAINT", "PAINTS", "ADHESIVES", "BODY FILLER", "BODYFILLER", "ETHANOL", "ODORIFEROUS", "SULPHONIC ACID", "SIKAGRIND", "SLS BINDER"]) or has_word(text_to_check, ["SALT"]) or hs_clean.startswith(("2501", "2507", "2520", "2710", "28", "29", "3206", "3214", "3302", "3402", "3505", "3506", "3507", "38", "3901", "3903", "3907", "3909", "7202")):
             return "LCH"
 
         # 9. Foodstuffs, Beverages, Textiles, Footwear, Pharma & Personal Effects
-        if any(k in text_to_check for k in ["SPAGHETTI", "MACARONI", "FOOD ITEM", "BISCUITS", "CONFECTIONERY", "SNACK PELLET", "SUGAR", "SOYABEAN OIL", "SOY SAUCE", "GHERKINS", "TOMATO PASTE", "BEVERAGE", "VODKA", "WHISKY", "COFFEE", "BLACK TEA", "GREEN TEA", "CEYLON BLACK TEA", "SOAP", "SODIUM PALMITATE", "DEODORANT", "COSMETIC", "TOOTHPASTE", "CREAM", "BEAUTY", "TEXTILE", "CLOTHING", "USED CLOTH", "SECOND HAND CLOTH", "CLOTHES", "GARMENTS", "SHIRT", "TSHIRT", "JEANS", "DRESS", "CAPS", "BED SHEET", "BEDSHEET", "CURTAIN", "SHOES", "SLIPPERS", "FOOTWEAR", "SUITCASE", "TROLLEY CASE", "BABY DIAPER", "ADULT DIAPER", "SANITARY NAPKIN", "SYNTHETIC FIBER", "SYNTHETIC MONO FILAMENT", "HUMAN HAIR", "SYNTHETIC HAIR", "PARBOILED RICE", "RICE PAPER", "MEDICINE", "PHARMACEUTICAL", "MEDICAL SUPPL", "MEDICAL PRODUCT", "GAUZE SWAB", "LATEX GLOVES", "TAILORING", "POPPADOM", "FILTERATION", "YARN", "FABRIC", "NONWOVENS", "PAPERBOARD", "PAPER CUP", "PHOTOCOPY PAPER", "TISSUE", "PRINTED BOOKS", "EDUCATIONAL BOOKS", "STATIONERY", "STATIONARY", "SPORTS MATERIAL", "CATERING", "HOUSEHOLDING GOODS", "HOUSEGOODS", "COWBELL", "YUMVITA", "ONGA"]) or has_word(text_to_check, ["OIL", "HAIR", "RICE", "TEA", "BAGS", "BAG", "SACS", "BEER", "WINE"]) or hs_clean.startswith(("0902", "1702", "1704", "1901", "1904", "1905", "2001", "2002", "2101", "2103", "2208", "3004", "3005", "3304", "3307", "3401", "4015", "4202", "4802", "4818", "4820", "4823", "4901", "52", "54", "55", "56", "58", "61", "62", "63", "64", "6505", "9619")):
+        if any(k in text_to_check for k in ["SPAGHETTI", "MACARONI", "FOOD ITEM", "BISCUIT", "BISCUITS", "WAFER", "COOKIES", "DRINKS", "CONFECTIONERY", "SNACK PELLET", "SUGAR", "SOYABEAN OIL", "SOY SAUCE", "GHERKINS", "TOMATO PASTE", "BEVERAGE", "VODKA", "WHISKY", "COFFEE", "BLACK TEA", "GREEN TEA", "CEYLON BLACK TEA", "SOAP", "SODIUM PALMITATE", "DEODORANT", "COSMETIC", "TOOTHPASTE", "CREAM", "BEAUTY", "TEXTILE", "CLOTHING", "USED CLOTH", "SECOND HAND CLOTH", "CLOTHES", "GARMENTS", "SHIRT", "TSHIRT", "JEANS", "DRESS", "CAPS", "BED SHEET", "BEDSHEET", "CURTAIN", "SHOES", "SLIPPERS", "FOOTWEAR", "SUITCASE", "TROLLEY CASE", "BABY DIAPER", "ADULT DIAPER", "SANITARY NAPKIN", "SYNTHETIC FIBER", "SYNTHETIC MONO FILAMENT", "HUMAN HAIR", "SYNTHETIC HAIR", "PARBOILED RICE", "RICE PAPER", "MEDICINE", "PHARMACEUTICAL", "MEDICAL SUPPL", "MEDICAL PRODUCT", "GAUZE SWAB", "LATEX GLOVES", "TAILORING", "POPPADOM", "FILTERATION", "YARN", "FABRIC", "NONWOVENS", "PAPERBOARD", "PAPER CUP", "PHOTOCOPY PAPER", "TISSUE", "PRINTED BOOKS", "EDUCATIONAL BOOKS", "STATIONERY", "STATIONARY", "SPORTS MATERIAL", "CATERING", "HOUSEHOLDING GOODS", "HOUSEGOODS", "HOUSEHOLD GOODS", "PERSONAL EFFECT", "COWBELL", "YUMVITA", "ONGA", "EMPTY BAGS", "HANDBAG"]) or has_word(text_to_check, ["OIL", "HAIR", "RICE", "TEA", "BEER", "WINE"]) or hs_clean.startswith(("0902", "1702", "1704", "1901", "1904", "1905", "2001", "2002", "2101", "2103", "2208", "3004", "3005", "3304", "3307", "3401", "4015", "4202", "4802", "4818", "4820", "4823", "4901", "52", "54", "55", "56", "58", "61", "62", "63", "64", "6505", "9619", "9905")):
             return "LPE"
 
         # 10. Building Materials / General Cargo
@@ -341,13 +374,216 @@ def to_tonnes(val: float, unit_str: str = "") -> float:
     u = unit_str.upper().strip()
     if u.startswith("KG"):
         return round(val / 1000.0, 2)
-    if u.startswith("MT"):
+    if u.startswith(("MT", "TN")):
         return round(val, 2)
     return round(val if (0.0 < val < 500.0) else val / 1000.0, 2)
+
+def extract_y_sorted_lines(page, y_tol: float = 4.5) -> str:
+    """Reconstructs horizontal lines from PyMuPDF word bounding boxes."""
+    words = page.get_text("words")
+    if not words:
+        return page.get_text("text", sort=True)
+    items = [((w[1] + w[3]) / 2.0, w[0], w[4]) for w in words]
+    items.sort(key=lambda x: (x[0], x[1]))
+
+    lines = []
+    cur_line = []
+    cur_y = None
+    for y_mid, x0, txt in items:
+        if cur_y is None or abs(y_mid - cur_y) <= y_tol:
+            cur_line.append((x0, txt))
+            if cur_y is None:
+                cur_y = y_mid
+        else:
+            cur_line.sort(key=lambda t: t[0])
+            lines.append(" ".join(t[1] for t in cur_line))
+            cur_line = [(x0, txt)]
+            cur_y = y_mid
+    if cur_line:
+        cur_line.sort(key=lambda t: t[0])
+        lines.append(" ".join(t[1] for t in cur_line))
+    return "\n".join(lines)
 
 # ==========================================
 # 3. SPECIALIZED CARRIER PARSERS
 # ==========================================
+
+def parse_cma_cgm(pages_lines: list, use_web_search: bool = True):
+    """Parser for CMA CGM Cargo Manifests (PFP077B_CMA layout) using Actual Port of Discharge."""
+    rows = []
+    full_text = "\n".join(pages_lines)
+
+    ship_m = re.search(
+        r"\bVESSEL\s*:\s*([A-Z0-9 \.\-]+?)(?=\s+(?:FLAG|MASTER|DATE|SERVICE|VOYAGE)\b|\n|$)",
+        full_text,
+        re.IGNORECASE
+    )
+    ship = ship_m.group(1).strip().upper() if ship_m else "UNKNOWN VESSEL"
+
+    bls = {}
+    bl_order = []
+
+    for pg_txt in pages_lines:
+        if not pg_txt.strip():
+            continue
+        upper_pg = pg_txt.upper()
+        if "CARGO MANIFEST TOTALS" in upper_pg or "TOTAL VESSEL" in upper_pg:
+            continue
+
+        # Identify B/L NO on the Shipped on Board line (skips summary-only "Totals For" pages)
+        bl_m = re.search(
+            r"(?:^|\n)[ \t]*([A-Z]{3}[A-Z0-9]{5,12})\s+(?:\*\*\s*WAYBILL\s*\*\*\s+)?Shipped on Board:",
+            pg_txt,
+            re.IGNORECASE
+        )
+        if not bl_m:
+            continue
+        bl_no = bl_m.group(1).strip().upper()
+
+        # Prioritize Actual Port of Discharge from page header
+        pod_raw = ""
+        pod_m = re.search(
+            r"Actual Port of Discharge\s+([A-Za-z0-9 ,\.\-\/]+?)(?:\s+(?:Final Port|Place of|Actual Port)\b|\n|$)",
+            pg_txt,
+            re.IGNORECASE
+        )
+        if pod_m:
+            pod_raw = pod_m.group(1).strip().upper()
+        if not pod_raw:
+            final_pod_m = re.search(
+                r"Final Port of Discharge\s+([A-Za-z0-9 ,\.\-\/]+?)(?:\s+(?:Place of|Actual Port)\b|\n|$)",
+                pg_txt,
+                re.IGNORECASE
+            )
+            if final_pod_m:
+                pod_raw = final_pod_m.group(1).strip().upper()
+        if not pod_raw:
+            tot_for_m = re.search(r"Totals For\s+([A-Za-z0-9 ,\.\-\/]+?)(?:\s+SHP TYPE|\n|$)", pg_txt, re.IGNORECASE)
+            if tot_for_m:
+                pod_raw = tot_for_m.group(1).strip().upper()
+        if not pod_raw:
+            pod_raw = "TANGER MED"
+
+        # Slice cargo body on this page from Shipped on Board line down to B/L TOTAL / Totals For / footer
+        body = pg_txt[bl_m.end():]
+        body = re.split(
+            r"(?:\n|^)[ \t]*(?:B/L TOTAL\b|Totals For\b|CMA CGM S\.A\.|Page\s+\d+\s+of\s+\d+)",
+            body,
+            maxsplit=1,
+            flags=re.IGNORECASE
+        )[0]
+
+        bl_tot_m = re.search(
+            r"B/L TOTAL[\s\S]{0,120}?\bWGT\s*:\s*([\d,\.]+)\s*(TNE|MT|MTS|KGS|KG)?",
+            pg_txt,
+            re.IGNORECASE
+        )
+
+        if bl_no not in bls:
+            bls[bl_no] = {"pod": pod_raw, "bodies": [], "bl_total_t": 0.0}
+            bl_order.append(bl_no)
+        bls[bl_no]["bodies"].append(body)
+        if bl_tot_m:
+            w_val = to_tonnes(parse_num(bl_tot_m.group(1)), bl_tot_m.group(2) or "TNE")
+            if w_val > 0:
+                bls[bl_no]["bl_total_t"] = w_val
+
+    for bl_no in bl_order:
+        info = bls[bl_no]
+        full_bl_text = "\n".join(info["bodies"])
+        if not full_bl_text.strip() or is_empty_equipment(full_bl_text):
+            continue
+
+        port_info = resolve_port_info(info["pod"], full_bl_text, use_web_search)
+
+        cont_counts = {}
+        cont_weights = {}
+
+        split_parts = re.split(r"(?=\bSPLIT\s*:\s*\d+\b)", full_bl_text, flags=re.IGNORECASE)
+        for sp in split_parts[1:]:
+            wgt_m = re.search(r"\bWGT\s*:\s*([\d,\.]+)\s*(TNE|MT|MTS|KGS|KG)?", sp, re.IGNORECASE)
+            sztp_m = re.search(r"\bSZTP\s*:\s*([A-Z0-9]{2,5})\b", sp, re.IGNORECASE)
+            if not wgt_m or not sztp_m:
+                continue
+
+            w_t = to_tonnes(parse_num(wgt_m.group(1)), wgt_m.group(2) or "TNE")
+            ctype = normalize_container(sztp_m.group(1))
+
+            tare_m = re.search(r"\bTARE\s*:\s*([\d,\.]+)", sp, re.IGNORECASE)
+            tare_val = parse_num(tare_m.group(1)) if tare_m else 1.0
+            qty = 0 if ("SHORT-SHIPPED" in sp.upper() and tare_val == 0.0) else 1
+
+            cont_counts[ctype] = cont_counts.get(ctype, 0) + qty
+            cont_weights[ctype] = cont_weights.get(ctype, 0.0) + w_t
+
+        # OCR fallback if split blocks didn't pair WGT+SZTP on the same split chunk
+        if not cont_weights and info["bl_total_t"] > 0:
+            sztp_all = re.findall(r"\b((?:20|40|45)(?:ST|HC|RH|RA|RF|OT|FF|HF|GP|DC))\b", full_bl_text, re.IGNORECASE)
+            if sztp_all:
+                total_q = len(sztp_all)
+                for s_code in sztp_all:
+                    ctype = normalize_container(s_code)
+                    cont_counts[ctype] = cont_counts.get(ctype, 0) + 1
+                    cont_weights[ctype] = cont_weights.get(ctype, 0.0) + (info["bl_total_t"] / total_q)
+            else:
+                cont_counts = {"40D": 1}
+                cont_weights = {"40D": info["bl_total_t"]}
+
+        if not cont_weights:
+            continue
+
+        if sum(cont_counts.values()) == 0:
+            first_ctype = next(iter(cont_weights))
+            cont_counts[first_ctype] = 1
+
+        # Extract HS code (supports "HS CODE: ...", "HSN ...", and "123456 (HS)")
+        hs_code = ""
+        hs_m = re.search(r"\bHS(?:N)?\s*(?:CODES?|NO\.?)?\s*[:\-\.]+\s*([\d\.,\s]+)", full_bl_text, re.IGNORECASE)
+        if not hs_m:
+            hs_m = re.search(r"\b(\d{4,10})\s*\(HS\)", full_bl_text, re.IGNORECASE)
+        if not hs_m:
+            hs_m = re.search(r"\bHSN\s+([\d,]+)", full_bl_text, re.IGNORECASE)
+        if hs_m:
+            hs_code = re.sub(r"[^0-9]", "", hs_m.group(1))[:10]
+
+        desc_lines = []
+        noise_line_pat = re.compile(
+            r"^\s*(?:SPLIT\s*:|PACK:|IN-PACK:|CTR:|SHP TYPE:|TARE:|SEAL\d:|B/L TOTAL|ITEMS:|SPLITS:|"
+            r"FREIGHT\s+(?:PREPAID|COLLECT|PAYABLE)|Movement:|Quote Ref|Shipped on Board|"
+            r"(?:2ND|3RD|SECOND|THIRD)?\s*NOTIFY|ALSO NOTIFY|CARGO\s+(?:CARGO\s+)?IN\s+TRANSIT|"
+            r"CARRIER(?:'S|’S)?\s+LIABILITY|EMAIL|TEL\s*:|FAX\s*:|PHONE|MOBILE|CONTACT|"
+            r"FORM\s+M|BA\s+NO|BA#|SB\s+NO|S/BILL|IEC\s*(?:CODE|NO)?|GST(?:IN)?|PAN\s*(?:NO)?|"
+            r"ECTN|BESC|INV(?:OICE)?\s*(?:NO)?|TAX\s+ID|HAZ\s+EMERGENCY|EMERGENCY\s+CONTACT)",
+            re.IGNORECASE
+        )
+        for ln in full_bl_text.splitlines():
+            ln_s = ln.strip()
+            if not ln_s or noise_line_pat.match(ln_s):
+                continue
+            ln_clean = re.sub(
+                r"\b(?:SPLIT\s*:\s*\d+|PACK:\s*\d+\s*[A-Z]{2}|WGT:\s*[\d\.]+\s*[A-Z]+|VOL:\s*[\d\.]+\s*[A-Z]+|IN-PACK:|CTR:\s*[A-Z0-9]+|SEAL\d:\s*[A-Z0-9]*|SHP TYPE:\s*[A-Z ]+|STAT:\s*[A-Z0-9]*|TARE:\s*[\d\.]+\s*(?:TNE)?|SZTP:\s*[A-Z0-9]+)\b",
+                "",
+                ln_s,
+                flags=re.IGNORECASE
+            ).strip()
+            if ln_clean:
+                desc_lines.append(ln_clean)
+
+        desc = " ".join(desc_lines).strip() or "GENERAL CARGO"
+        comm = classify_commodity(desc, hs_code, use_web_search)
+
+        for ctype, w_val in cont_weights.items():
+            t_rounded = round(w_val, 2)
+            if t_rounded <= 0:
+                continue
+            q_val = cont_counts.get(ctype, 1)
+            rows.append({
+                "SHIP": ship, "SHIP LINE": "CMA CGM", "AGENT": "CMA CGM GH. LTD.",
+                "PORT": port_info[0], "CTRY": port_info[1], "RANGE": port_info[2],
+                "CONTYPE": ctype, "CONTQTY": q_val, "COMMODITY": comm, "TONNAGES": t_rounded
+            })
+
+    return rows
 
 def parse_one(pdf_text: str, use_web_search: bool = True):
     """Universal parser for all ONE (Ocean Network Express) manifest variants."""
@@ -369,8 +605,19 @@ def parse_one(pdf_text: str, use_web_search: bool = True):
         if not chunk or is_empty_equipment(chunk):
             continue
 
-        dest_m = re.search(r"(?:Final destination|5b\.Port of discharge|Port of discharge)[^\n]*(?:\n[^\n]*?)?[ \t:]+([A-Za-z0-9 -]+?)(?:[ \t]{2,}|\n|$)", chunk, re.IGNORECASE)
+        dest_m = re.search(
+            r"(?:Final destination|5b\.Port of discharge|Port of discharge)[ \t]*:?[ \t]*([^\n]+)",
+            chunk,
+            re.IGNORECASE
+        )
         pod_raw = dest_m.group(1).strip().upper() if dest_m else ""
+        if not pod_raw:
+            next_line_dest = re.search(
+                r"(?:Final destination|5b\.Port of discharge|Port of discharge)[ \t]*:?\s*\n[ \t]*([A-Za-z0-9 ,.-]+)",
+                chunk,
+                re.IGNORECASE
+            )
+            pod_raw = next_line_dest.group(1).strip().upper() if next_line_dest else ""
         if not pod_raw:
             page_dest = re.search(r"5b\.Port of discharge[ \t:]*([^\n]+)", pdf_text, re.IGNORECASE)
             pod_raw = page_dest.group(1).strip().upper() if page_dest else "DURBAN"
@@ -389,7 +636,7 @@ def parse_one(pdf_text: str, use_web_search: bool = True):
 
         container_groups = re.findall(r"(\d+)\s*X\s*(\d{2}[A-Za-z0-9]+)", chunk, re.IGNORECASE)
 
-        desc_m = re.search(r"(?:SAID TO CONTAIN:\s*(?:STC\s+)?|\d+\s+PKGS\s+)([A-Za-z0-9 \t\(\),.-]+?)(?:CN>|HS CODE|FORM M|\n\s*\d+\)|\n)", chunk, re.IGNORECASE)
+        desc_m = re.search(r"(?:SAID TO CONTAIN:\s*(?:STC\s+)?|\d+\s+PKGS\s+)([\s\S]+?)(?=CN>|HS CODE|FORM M|TOTAL GROSS WEIGHT|\n\s*\d+\)|\n\n|$)", chunk, re.IGNORECASE)
         desc = desc_m.group(1).strip() if desc_m else "GENERAL CARGO"
         comm = classify_commodity(desc, use_web_search=use_web_search)
 
@@ -421,13 +668,13 @@ def parse_pil(pdf_text: str, use_web_search: bool = True):
     ship_m = re.search(r"Name of ship[^\n]*\n[ \t]*([A-Z0-9 ]+?)(?:CSYD|\b\d{4}|\n)", pdf_text, re.IGNORECASE)
     ship = ship_m.group(1).strip().upper() if ship_m else "UNKNOWN VESSEL"
 
-    sections = re.split(r"(?:\n|^)(?=OUTWARD)", pdf_text)
+    sections = re.split(r"(?:\n|^)[ \t]*(?=OUTWARD)", pdf_text)
     for sec in sections:
         pod_m = re.search(r"5b\.Port of discharge[ \t:]*([^\n]+)", sec, re.IGNORECASE)
         pod_raw = pod_m.group(1).strip().upper() if pod_m else "NANSHA"
         port_info = resolve_port_info(pod_raw, sec, use_web_search)
 
-        bl_chunks = re.split(r"(?:\n|^)(?=N/A\s+[A-Z0-9]{8,15})", sec)
+        bl_chunks = re.split(r"(?:\n|^)[ \t]*(?=N/A\s+[A-Z0-9]{8,15})", sec)
         for chunk in bl_chunks:
             if is_empty_equipment(chunk):
                 continue
@@ -447,7 +694,7 @@ def parse_pil(pdf_text: str, use_web_search: bool = True):
                 cont_qty = int(qty_m.group(1)) if qty_m else 1
                 cont_type = normalize_container(qty_m.group(2)) if qty_m else "20D"
 
-            desc_m = re.search(r"(?:SAID TO CONTAIN:|CONTAINER\(S\)\s+SAID\s+TO\s+CONTAIN:)[ \t]*([^\n]+)", chunk, re.IGNORECASE)
+            desc_m = re.search(r"(?:SAID TO CONTAIN:|CONTAINER\(S\)\s+SAID\s+TO\s+CONTAIN:)\s*([^\n]+(?:\n[^\n]+)?)", chunk, re.IGNORECASE)
             desc = desc_m.group(1).strip() if desc_m else "GENERAL CARGO"
             comm = classify_commodity(desc, use_web_search=use_web_search)
 
@@ -460,13 +707,13 @@ def parse_pil(pdf_text: str, use_web_search: bool = True):
 
 def parse_goldstar(pdf_text: str, use_web_search: bool = True):
     rows = []
-    ship_m = re.search(r"([A-Z0-9 ]+?)\s+\d{3}/[EW]", pdf_text)
+    ship_m = re.search(r"([A-Z0-9 ]+?)\s+\d{3}/[EWNS]", pdf_text, re.IGNORECASE)
     ship = ship_m.group(1).strip().upper() if ship_m else "UNKNOWN VESSEL"
 
     global_to_m = re.search(r"To\s*:\s*([^\n]+)", pdf_text, re.IGNORECASE)
     default_pod = global_to_m.group(1).strip().upper() if global_to_m else "ABIDJAN"
 
-    bl_chunks = re.split(r"(?:\n|^)(?=Bill type:)", pdf_text)
+    bl_chunks = re.split(r"(?:\n|^)[ \t]*(?=Bill type:)", pdf_text, flags=re.IGNORECASE)
     for chunk in bl_chunks[1:]:
         if is_empty_equipment(chunk):
             continue
@@ -499,10 +746,10 @@ def parse_goldstar(pdf_text: str, use_web_search: bool = True):
 
 def parse_arkas(pdf_text: str, use_web_search: bool = True):
     rows = []
-    ship_m = re.search(r"Vessel\s*\n?[ \t]*([A-Z0-9 ]+?)\s+MAS\w+", pdf_text, re.IGNORECASE)
+    ship_m = re.search(r"Vessel\s*\n?[ \t]*([A-Z0-9 \-]+?)(?:\s+[A-Z0-9]{4,}|\n|$)", pdf_text, re.IGNORECASE)
     ship = ship_m.group(1).strip().upper() if ship_m else "UNKNOWN VESSEL"
 
-    bl_chunks = re.split(r"(?:\n|^)(?=B/L#:)", pdf_text)
+    bl_chunks = re.split(r"(?:\n|^)[ \t]*(?=B/L#:)", pdf_text, flags=re.IGNORECASE)
     for chunk in bl_chunks[1:]:
         if is_empty_equipment(chunk):
             continue
@@ -525,7 +772,7 @@ def parse_arkas(pdf_text: str, use_web_search: bool = True):
             cont_type = "40D"
 
         desc_m = re.search(r"\d+\s+(?:CARTONS|BAGS|PACKAGES)\s*\n[ \t]*([A-Za-z \t]+?)(?:NET WEIGHT|HS CODE|\n)", chunk, re.IGNORECASE)
-        desc = desc_m.group(1).strip() if desc_m else "COCOA PRODUCTS"
+        desc = desc_m.group(1).strip() if desc_m else "GENERAL CARGO"
         comm = classify_commodity(desc, use_web_search=use_web_search)
 
         rows.append({
@@ -541,7 +788,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
     ship = ship_m.group(1).strip().upper() if ship_m else "UNKNOWN VESSEL"
 
     if "B/LNUMBER:" in pdf_text:
-        bl_chunks = re.split(r"(?:\n|^)(?=B/LNUMBER:)", pdf_text)
+        bl_chunks = re.split(r"(?:\n|^)[ \t]*(?=B/LNUMBER:)", pdf_text)
         for chunk in bl_chunks[1:]:
             if is_empty_equipment(chunk):
                 continue
@@ -555,7 +802,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             if tonnage <= 0.0:
                 continue
 
-            cont_lines = re.findall(r"\b([0-9]{2}[A-Z]{2})\b[^\n]*\bFCL/FCL\b", chunk)
+            cont_lines = re.findall(r"\b([0-9]{2}[A-Z]{2})\b[^\n]*\b(?:FCL/FCL|CY/CY)\b", chunk)
             cont_qty = len(cont_lines) if cont_lines else 1
             cont_type = normalize_container(cont_lines[0]) if cont_lines else "20D"
 
@@ -569,7 +816,7 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
                 "CONTYPE": cont_type, "CONTQTY": cont_qty, "COMMODITY": comm, "TONNAGES": tonnage
             })
     else:
-        bl_chunks = re.split(r"(?:\n|^)(?=Item No\.)", pdf_text)
+        bl_chunks = re.split(r"(?:\n|^)[ \t]*(?=Item No\.)", pdf_text)
         for chunk in bl_chunks[1:]:
             if is_empty_equipment(chunk):
                 continue
@@ -578,7 +825,9 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             pod_raw = pod_m.group(1).strip().upper() if pod_m else "XIAMEN"
             port_info = resolve_port_info(pod_raw, chunk, use_web_search)
 
-            wgt_m = re.search(r"([\d,\.]+\d)\s*(KGS|KG|MTS|MT)", chunk, re.IGNORECASE)
+            wgt_m = re.search(r"(?:GROSS WEIGHT|TOTAL WEIGHT)\s*[:\s]*([\d,\.]+\d)\s*(KGS|KG|MTS|MT)", chunk, re.IGNORECASE)
+            if not wgt_m:
+                wgt_m = re.search(r"([\d,\.]+\d)\s*(KGS|KG|MTS|MT)", chunk, re.IGNORECASE)
             tonnage = to_tonnes(parse_num(wgt_m.group(1)), wgt_m.group(2)) if wgt_m else 0.0
             if tonnage <= 0.0:
                 continue
@@ -588,8 +837,8 @@ def parse_cosco(pdf_text: str, use_web_search: bool = True):
             sz_match = re.search(r"\b(20|40|45)\s*(?:FT|'|HC|HQ|GP|DC|RF|RH)\b", chunk, re.IGNORECASE)
             cont_type = normalize_container(sz_match.group(0)) if sz_match else "40D"
 
-            desc_m = re.search(r"Number and Kinds of Package/Description of Goods\s*\n[\s\S]*?\d+\s+BAGS\s*\n[\s\S]*?\n[ \t]*([A-Za-z \t]+?)\n", chunk)
-            desc = desc_m.group(1).strip() if desc_m else "COCOA POWDER"
+            desc_m = re.search(r"Number and Kinds of Package/Description of Goods\s*\n[\s\S]*?\d+\s+(?:BAGS|CARTONS|PACKAGES|PKGS|PALLETS|DRUMS|CASES)\s*\n[\s\S]*?\n[ \t]*([A-Za-z \t]+?)\n", chunk, re.IGNORECASE)
+            desc = desc_m.group(1).strip() if desc_m else "GENERAL CARGO"
             comm = classify_commodity(desc, use_web_search=use_web_search)
 
             rows.append({
@@ -608,7 +857,7 @@ def parse_maersk(pdf_text: str, use_web_search: bool = True):
     carrier, agent = ("CMA CGM", "CMA CGM GH. LTD.") if "CMA CGM" in ship else ("MAERSK LINE", "MAERSK GH. LTD.")
 
     clean_text = re.sub(
-        r"(?:ML Export Manifest\s*\n)?Voyage No\b[\s\S]*?Rate\s+Currency\s+Prepaid\s+Collect\s*\n",
+        r"(?:ML Export Manifest\s*\n)?Voyage No\b[^\n]*(?:\n(?!(?:MAEU|WAYBILL)\b)[^\n]*){0,15}?\nRate\s+Currency\s+Prepaid\s+Collect\s*\n",
         "\n",
         pdf_text,
         flags=re.IGNORECASE
@@ -747,7 +996,6 @@ def parse_msc(pages_text: list, use_web_search: bool = True):
         if "SUMMARY" in upper_pg and ("EQUIPMENT TYPE" in upper_pg or "GRAND TOTAL" in upper_pg):
             continue
 
-        # Extract 5b. PORT OF DISCHARGE from page header (excluding Transshipment port)
         pod_raw = ""
         hdr_slice_m = re.search(
             r"(?:BILL ISSUANCE|5b\.\s*PORT OF DISCHARGE)([\s\S]+?)(?=SHIPPER\s*\(SH\)|B/L NR\.|MEDU[A-Z]{1,3}\d|MSCU[A-Z]{1,3}\d|$)",
@@ -757,22 +1005,24 @@ def parse_msc(pages_text: list, use_web_search: bool = True):
         if hdr_slice_m:
             hdr_clean = hdr_slice_m.group(1)
             hdr_clean = re.sub(r"Transshipment:[^\n]*", "", hdr_clean, flags=re.IGNORECASE)
-            hdr_clean = re.sub(r"\b(?:MSC\s+TEMA|TEMA|Panama|PLACE OF RECEIPT|FINAL DESTINATION|5a\.\s*PORT OF LOADING|5b\.\s*PORT OF DISCHARGE|3\.-\s*NATIONALITY OF SHIP|\(not required in U\.S\.\)|BILL ISSUANCE)\b", "", hdr_clean, flags=re.IGNORECASE)
+            hdr_clean = re.sub(
+                r"\b(?:MSC\s+TEMA|TEMA|TAKORADI|ACCRA|KUMASI|GHANA|Panama|Liberia|Marshall\s+Islands|Malta|Cyprus|Portugal|Antigua|Madeira|PLACE OF RECEIPT|FINAL DESTINATION|5a\.\s*PORT OF LOADING|5b\.\s*PORT OF DISCHARGE|3\.-\s*NATIONALITY OF SHIP|\(not required in U\.S\.\)|BILL ISSUANCE)\b",
+                "",
+                hdr_clean,
+                flags=re.IGNORECASE
+            )
             pod_raw = re.sub(r"\s+", " ", hdr_clean).strip().upper()
 
         if not pod_raw:
             pod_raw = "ANTWERP"
 
-        # Strip static header block down to cargo rows if clearly bounded; never drop B/L numbers
         body = page_txt
         tbl_hdr_m = re.search(r"(?:Service Contract|9\s*-\s*MEASURMENT|DESCRIPTION OF GOODS)[^\n]*\n", page_txt, re.IGNORECASE)
         if tbl_hdr_m:
             after_hdr = page_txt[tbl_hdr_m.end():]
-            # Only use stripped body if it didn't accidentally skip a B/L number above it
             if re.search(r"\b(?:MEDU|MSCU)[A-Z]{1,3}\d{5,9}\b", after_hdr) or not re.search(r"\b(?:MEDU|MSCU)[A-Z]{1,3}\d{5,9}\b", page_txt):
                 body = after_hdr
 
-        # Match MSC B/L numbers (e.g. MEDUTM455506) — ignores container numbers (e.g. CN: MEDU4571063)
         bl_matches = list(re.finditer(r"(?<!CN:\s)\b((?:MEDU|MSCU)[A-Z]{1,3}\d{5,9})\b", body))
         if bl_matches:
             pre_text = body[:bl_matches[0].start()].strip()
@@ -802,7 +1052,6 @@ def parse_msc(pages_text: list, use_web_search: bool = True):
 
         port_info = resolve_port_info(s["pod"], chunk, use_web_search)
 
-        # Container types and quantities from "Total No. of containers: ..."
         cont_counts = {}
         tot_cont_m = re.search(r"Total No\. of containers:\s*([^\n]+)", chunk, re.IGNORECASE)
         if tot_cont_m:
@@ -820,14 +1069,17 @@ def parse_msc(pages_text: list, use_web_search: bool = True):
 
         total_cont_qty = sum(cont_counts.values()) or 1
 
-        # Gross Weight: check "Total on this bill of lading:" first (ignoring cu. m.), then sum container weights
         total_kg = 0.0
         tot_line_m = re.search(r"Total on this bill of lading:([^\n]+)", chunk, re.IGNORECASE)
         if tot_line_m:
-            tot_line_clean = re.sub(r"[\d,\.]+\s*cu\.\s*m\.?", "", tot_line_m.group(1), flags=re.IGNORECASE)
-            tot_nums = re.findall(r"\b(\d[\d,]*\.\d{2})\b", tot_line_clean)
-            if tot_nums:
-                total_kg = parse_num(tot_nums[-1])
+            kgs_m = re.search(r"\b(\d[\d,]*\.\d{2})\s*kgs\.?", tot_line_m.group(1), re.IGNORECASE)
+            if kgs_m:
+                total_kg = parse_num(kgs_m.group(1))
+            else:
+                tot_line_clean = re.sub(r"[\d,\.]+\s*(?:cu\.\s*m\.?|lbs\.?)", "", tot_line_m.group(1), flags=re.IGNORECASE)
+                tot_nums = re.findall(r"\b(\d[\d,]*\.\d{2})\b", tot_line_clean)
+                if tot_nums:
+                    total_kg = parse_num(tot_nums[-1])
 
         body_no_tot = re.split(r"Total No\. of containers:", chunk, flags=re.IGNORECASE)[0]
         body_no_net = re.sub(r"(?:NET\s*WEIGHT|Tare\s*Weight)[^\n]*", "", body_no_tot, flags=re.IGNORECASE)
@@ -889,7 +1141,7 @@ def parse_grimaldi(pdf_text: str, use_web_search: bool = True):
             pod_fb = re.search(r"Port Of Discharge\s*\n[ \t]*\|?[ \t]*([A-Z0-9 \-,]+)", page_txt, re.IGNORECASE)
             pod_val = pod_fb.group(1).strip().upper() if pod_fb else "ANTWERP"
 
-        page_dest = del_val if del_val else pod_val
+        page_dest = del_val if (del_val and del_val != "XXX") else pod_val
 
         body_m = re.search(r"\|B/L No\.[^\n]*\n\|[-]+\|[ \t]*\n([\s\S]*)", page_txt, re.IGNORECASE)
         body = body_m.group(1) if body_m else page_txt
@@ -971,14 +1223,22 @@ def parse_ael(pdf_text: str, use_web_search: bool = True):
     ship_m = re.search(r"Name of ship:\s*([^\n]+)", pdf_text, re.IGNORECASE)
     ship = ship_m.group(1).strip().upper() if ship_m else "UNKNOWN VESSEL"
 
-    bl_chunks = re.split(r"(?:\n|^)(?=TEMPOV\w+|TEMDKR\w+|TAKPOV\w+|TAKDKR\w+)", pdf_text)
+    last_pod = "PORT VENDRES"
+    bl_chunks = re.split(r"(?:\n|^)[ \t]*(?=TEMPOV\w+|TEMDKR\w+|TAKPOV\w+|TAKDKR\w+)", pdf_text)
+    if bl_chunks:
+        hdr_pod = re.search(r"Port of Discharge:\s*([^\n]+)", bl_chunks[0], re.IGNORECASE)
+        if hdr_pod:
+            last_pod = hdr_pod.group(1).strip().upper()
+
     for chunk in bl_chunks[1:]:
+        pod_m = re.search(r"Port of Discharge:\s*([^\n]+)", chunk, re.IGNORECASE)
+        if pod_m:
+            last_pod = pod_m.group(1).strip().upper()
+
         if is_empty_equipment(chunk):
             continue
 
-        pod_m = re.search(r"Port of Discharge:\s*([^\n]+)", chunk if "Port of Discharge:" in chunk else pdf_text, re.IGNORECASE)
-        pod_raw = pod_m.group(1).strip().upper() if pod_m else "PORT VENDRES"
-        port_info = resolve_port_info(pod_raw, chunk, use_web_search)
+        port_info = resolve_port_info(last_pod, chunk, use_web_search)
 
         is_breakbulk = "PALLETS IN HOLD" in chunk.upper()
         if is_breakbulk:
@@ -1013,7 +1273,7 @@ def parse_ael(pdf_text: str, use_web_search: bool = True):
 # ==========================================
 
 st.title("🚢 Ghana Ports Export Manifest Auto-Coder")
-st.markdown("Universal Manifest Coding System (Maersk, MSC, Grimaldi, PIL, ONE, Arkas, Cosco, Gold Star, AEL, CMA CGM).")
+st.markdown("Universal Manifest Coding System (CMA CGM, Maersk, MSC, Grimaldi, PIL, ONE, Arkas, Cosco, Gold Star, AEL).")
 
 col1, col2, col3 = st.columns([1, 1, 1])
 
@@ -1021,7 +1281,7 @@ with col1:
     month_selected = st.selectbox("Select Operating Month", [
         "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
         "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
-    ], index=8)
+    ], index=datetime.now().month - 1)
 
 with col2:
     rotation_option = st.selectbox("Document Orientation / Rotation", [
@@ -1049,13 +1309,16 @@ if uploaded_files:
 
     if start_btn:
         all_extracted_rows = []
+        debug_previews = []
+        ocr_warnings = []
         progress_bar = st.progress(0)
         status_text = st.empty()
 
         for idx, uploaded_file in enumerate(uploaded_files):
-            file_bytes = uploaded_file.read()
+            file_bytes = uploaded_file.getvalue()
             pages_text = []
             pages_text_sorted = []
+            pages_y_lines = []
 
             with fitz.open(stream=file_bytes, filetype="pdf") as doc:
                 total_pages = len(doc)
@@ -1063,20 +1326,25 @@ if uploaded_files:
                     status_text.text(f"Reading page {p_idx + 1} of {total_pages} ({uploaded_file.name})...")
                     page = doc[p_idx]
                     if rotation_degrees != 0:
-                        page.set_rotation(rotation_degrees)
+                        page.set_rotation((page.rotation + rotation_degrees) % 360)
 
                     txt = page.get_text("text")
                     txt_sorted = page.get_text("text", sort=True)
+                    y_lines = extract_y_sorted_lines(page)
+
                     if len(txt.strip()) < 30 and len(page.get_images()) > 0:
-                        pix = page.get_pixmap(dpi=150)
+                        pix = page.get_pixmap(dpi=250)
                         img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                         try:
                             txt = pytesseract.image_to_string(img)
                             txt_sorted = txt
-                        except Exception:
-                            pass
+                            y_lines = txt
+                        except Exception as e:
+                            ocr_warnings.append(f"{uploaded_file.name} p.{p_idx + 1}: {e}")
+
                     pages_text.append(txt)
                     pages_text_sorted.append(txt_sorted)
+                    pages_y_lines.append(y_lines)
 
             full_text = "\n".join(pages_text)
             upper_text = full_text.upper()
@@ -1085,7 +1353,10 @@ if uploaded_files:
 
             parsed = []
             carrier_detected = "MAERSK (FALLBACK)"
-            if "ML EXPORT MANIFEST" in upper_text or "MAERSK LINE" in upper_text or re.search(r"\bMAEU\b", upper_text):
+            if "CMA\\CGM" in upper_text or "CMA/CGM" in upper_text or "CMA CGM" in upper_text or "PFP077B_CMA" in upper_text:
+                carrier_detected = "CMA CGM"
+                parsed = parse_cma_cgm(pages_y_lines, enable_web_search)
+            elif "ML EXPORT MANIFEST" in upper_text or "MAERSK LINE" in upper_text or re.search(r"\bMAEU\b", upper_text):
                 carrier_detected = "MAERSK"
                 parsed = parse_maersk(full_text, enable_web_search)
             elif re.search(r"MEDITERRANEAN\s+SHIPPING", upper_text) or re.search(r"\b(?:MEDU|MSCU)[A-Z]{1,3}\d{5,9}\b", upper_text):
@@ -1097,28 +1368,31 @@ if uploaded_files:
             elif "OCEAN NETWORK EXPRESS" in upper_text or re.search(r"\bONEY[A-Z0-9]{6,}\b", upper_text) or "DAMMAM EXPRESS" in upper_text:
                 carrier_detected = "ONE"
                 parsed = parse_one(full_text, enable_web_search)
-            elif re.search(r"\bPIL\b", upper_text) or "PACIFIC INTERNATIONAL" in upper_text or "KOTA SYDNEY" in upper_text:
+            elif "PACIFIC INTERNATIONAL" in upper_text or "KOTA SYDNEY" in upper_text or (re.search(r"\bPIL\b", upper_text) and ("OUTWARD" in upper_text or "5B.PORT OF DISCHARGE" in upper_text)):
                 carrier_detected = "PIL"
                 parsed = parse_pil(full_text, enable_web_search)
-            elif "GOLD STAR" in upper_text or "GOSUTEM" in upper_text or "CONDOR 630/E" in upper_text:
+            elif "GOLD STAR" in upper_text or "GOSUTEM" in upper_text or "GOSUTAK" in upper_text or "CONDOR 630/E" in upper_text:
                 carrier_detected = "GOLD STAR"
                 parsed = parse_goldstar(full_text, enable_web_search)
-            elif "ARKAS" in upper_text or re.search(r"\bARKU\d{5,}\b", upper_text) or "MICHEL A" in upper_text or "APM TERMINALS BARCELONA" in upper_text:
+            elif "ARKAS" in upper_text or re.search(r"\bARKU\d{5,}\b", upper_text) or "MICHEL A" in upper_text:
                 carrier_detected = "ARKAS"
                 parsed = parse_arkas(full_text, enable_web_search)
             elif "COSCO SHIPPING" in upper_text or re.search(r"\bCOSU\d{5,}\b", upper_text) or "EXPORT REPORT MANIFEST" in upper_text:
                 carrier_detected = "COSCO"
                 parsed = parse_cosco(full_text, enable_web_search)
-            elif "EOLIS" in upper_text or "CAMEROUN EXPRESS" in upper_text or "AFRICA EXPRESS" in upper_text or re.search(r"\b(?:TEMPOV|TEMDKR)\w+\b", upper_text):
+            elif "EOLIS" in upper_text or "CAMEROUN EXPRESS" in upper_text or "AFRICA EXPRESS" in upper_text or re.search(r"\b(?:TEMPOV|TEMDKR|TAKPOV|TAKDKR)\w+\b", upper_text):
                 carrier_detected = "AEL"
                 parsed = parse_ael(full_text, enable_web_search)
             else:
                 parsed = parse_maersk(full_text, enable_web_search)
 
-            if show_debug_text:
-                with st.expander(f"🔍 Raw Text Preview ({uploaded_file.name} — Detected: {carrier_detected})"):
-                    preview_src = "\n".join(pages_text_sorted) if carrier_detected == "MSC" else full_text
-                    st.text(preview_src[:2000] if preview_src else "[NO TEXT EXTRACTED]")
+            if carrier_detected == "CMA CGM":
+                preview_src = "\n".join(pages_y_lines)
+            elif carrier_detected == "MSC":
+                preview_src = "\n".join(pages_text_sorted)
+            else:
+                preview_src = full_text
+            debug_previews.append((uploaded_file.name, carrier_detected, preview_src[:2000]))
 
             for r in parsed:
                 r["MONTH"] = month_selected
@@ -1129,44 +1403,62 @@ if uploaded_files:
         status_text.empty()
         progress_bar.empty()
 
+        if ocr_warnings:
+            st.warning(f"OCR could not run on {len(ocr_warnings)} page(s) (check Tesseract installation): {ocr_warnings[0]}")
+
+        st.session_state["debug_previews"] = debug_previews
+        st.session_state["coded_month"] = month_selected
+
         if all_extracted_rows:
             df = pd.DataFrame(all_extracted_rows)
             col_order = ["MONTH", "SHIP", "SHIP LINE", "AGENT", "PORT", "CTRY", "RANGE", "CONTYPE", "CONTQTY", "COMMODITY", "TONNAGES"]
             df = df[col_order]
             df["CONTQTY"] = pd.to_numeric(df["CONTQTY"], errors="coerce").astype("Int64")
             df["TONNAGES"] = pd.to_numeric(df["TONNAGES"], errors="coerce")
-
-            st.success(f"Successfully processed and coded {len(df)} manifest rows!")
-            st.subheader("Interactive Review Screen (Edit if needed)")
-            edited_df = st.data_editor(
-                df,
-                use_container_width=True,
-                num_rows="dynamic",
-                column_config={
-                    "TONNAGES": st.column_config.NumberColumn("TONNAGES", format="%.2f")
-                }
-            )
-
-            buffer = io.BytesIO()
-            with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-                edited_df.to_excel(writer, index=False, sheet_name="CODED MANIFEST")
-                ws = writer.sheets["CODED MANIFEST"]
-                tonnages_col_idx = col_order.index("TONNAGES") + 1
-                for r_idx in range(2, len(edited_df) + 2):
-                    cell = ws.cell(row=r_idx, column=tonnages_col_idx)
-                    if cell.value is not None and pd.notna(cell.value):
-                        try:
-                            cell.value = float(cell.value)
-                            cell.number_format = "0.00"
-                        except (ValueError, TypeError):
-                            pass
-
-            current_year = datetime.now().year
-            st.download_button(
-                label="📥 Download Coded Excel Sheet (.xlsx)",
-                data=buffer.getvalue(),
-                file_name=f"{month_selected} {current_year} CODING.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            )
+            st.session_state["coded_df"] = df
         else:
+            st.session_state["coded_df"] = None
             st.error("No valid cargo rows were found. Tip: Check 'Show Raw Text Preview' to inspect the extracted text.")
+
+if show_debug_text and st.session_state.get("debug_previews"):
+    for fname, carrier_det, preview_txt in st.session_state["debug_previews"]:
+        with st.expander(f"🔍 Raw Text Preview ({fname} — Detected: {carrier_det})"):
+            st.text(preview_txt if preview_txt else "[NO TEXT EXTRACTED]")
+
+if st.session_state.get("coded_df") is not None:
+    df_display = st.session_state["coded_df"]
+    col_order = ["MONTH", "SHIP", "SHIP LINE", "AGENT", "PORT", "CTRY", "RANGE", "CONTYPE", "CONTQTY", "COMMODITY", "TONNAGES"]
+
+    st.success(f"Successfully processed and coded {len(df_display)} manifest rows!")
+    st.subheader("Interactive Review Screen (Edit if needed)")
+    edited_df = st.data_editor(
+        df_display,
+        use_container_width=True,
+        num_rows="dynamic",
+        column_config={
+            "TONNAGES": st.column_config.NumberColumn("TONNAGES", format="%.2f")
+        }
+    )
+
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        edited_df.to_excel(writer, index=False, sheet_name="CODED MANIFEST")
+        ws = writer.sheets["CODED MANIFEST"]
+        tonnages_col_idx = col_order.index("TONNAGES") + 1
+        for r_idx in range(2, len(edited_df) + 2):
+            cell = ws.cell(row=r_idx, column=tonnages_col_idx)
+            if cell.value is not None and pd.notna(cell.value):
+                try:
+                    cell.value = float(cell.value)
+                    cell.number_format = "0.00"
+                except (ValueError, TypeError):
+                    pass
+
+    export_month = st.session_state.get("coded_month", month_selected)
+    current_year = datetime.now().year
+    st.download_button(
+        label="📥 Download Coded Excel Sheet (.xlsx)",
+        data=buffer.getvalue(),
+        file_name=f"{export_month} {current_year} CODING.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
